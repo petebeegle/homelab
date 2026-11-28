@@ -165,5 +165,34 @@ class TalosVersionTest(unittest.TestCase):
         self.assertEqual(production, development)
 
 
+class FluxCliTest(unittest.TestCase):
+    DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
+
+    def pinned(self) -> str | None:
+        text = self.DEVCONTAINER.read_text(encoding="utf-8")
+        match = re.search(r'"ghcr\.io/petebeegle/devcontainer-features/flux:\d+":\s*\{\s*"version":\s*"([^"]+)"', text)
+        return match.group(1) if match else None
+
+    def test_the_devcontainer_flux_cli_matches_every_cluster(self) -> None:
+        # An unpinned CLI drifted to a newer Flux; terraform/scripts/flux-install.sh then refuses
+        # to bootstrap, and without that guard it would upgrade the cluster and commit to main.
+        pinned = self.pinned()
+        self.assertRegex(pinned or "", r"^\d+\.\d+\.\d+$")
+        for gotk in sorted((REPO_ROOT / "kubernetes" / "clusters").glob("*/flux-system/gotk-components.yaml")):
+            with self.subTest(cluster=gotk.parts[-3]):
+                version = re.search(r"Flux Version: v(\S+)", gotk.read_text(encoding="utf-8"))
+                self.assertEqual(pinned, version.group(1) if version else None)
+
+    def test_renovate_bumps_the_cli_in_the_fluxcd_group(self) -> None:
+        managers = [
+            m for m in config().get("customManagers", [])
+            if any("devcontainer" in pattern for pattern in m["managerFilePatterns"])
+            and m.get("depNameTemplate") == "fluxcd/flux2"
+        ]
+        self.assertEqual(len(managers), 1)
+        group = next(rule for rule in config()["packageRules"] if rule.get("groupName") == "fluxcd")
+        self.assertIn(".devcontainer/devcontainer.json", group["matchFileNames"])
+
+
 if __name__ == "__main__":
     unittest.main()
