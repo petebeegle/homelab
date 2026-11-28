@@ -42,6 +42,16 @@ input_number:
     max: 100
     step: 1
     unit_of_measurement: "%"
+  # Lux the Elgatos add at the desk sensor per brightness point, summed over both lights
+  # (measure: lights off vs both at 50 %, divide the difference by 100).
+  desk_face_light_spill_lux_per_pct:
+    name: Desk Face Light Elgato Spill
+    icon: mdi:lightbulb-on-outline
+    min: 0
+    max: 5
+    step: 0.05
+    unit_of_measurement: lx/%
+    mode: box
   desk_face_light_camera_ratio:
     name: Desk Face Light Camera Ratio
     icon: mdi:scale-balance
@@ -50,23 +60,39 @@ input_number:
     step: 1
     unit_of_measurement: "%"
 
-# Re-read the desk sensor every 10 s (and on every change). The statistics sensor drops
-# samples older than max_age, so a sensor that reports rarely would otherwise turn one new
-# reading into the whole "average"; regular samples keep the 60 s window full. An unchanged
-# re-read is a state report, which statistics counts as a sample without a recorder row.
+# Daylight samples for the average. The desk sensor also sees the Elgatos' own light, so
+# each sensor report is corrected by the lights' level at that moment (spill slider). Between
+# reports the corrected value is re-emitted every 10 s unchanged: the statistics sensor drops
+# samples older than max_age, so regular samples keep the 60 s window full, and recomputing
+# from a stale report with new light levels would make the lights chase their own output.
+# An unchanged re-emit is a state report: statistics counts it, the recorder writes no row.
 template:
   - triggers:
       - trigger: state
         entity_id: sensor.office_desk_illuminance
+        id: report
       - trigger: time_pattern
         seconds: "/10"
+        id: tick
     sensor:
       - name: Desk Face Light Lux Sample
         unique_id: desk_face_light_lux_sample
         unit_of_measurement: lx
         state_class: measurement
         availability: "{{ is_number(states('sensor.office_desk_illuminance')) }}"
-        state: "{{ states('sensor.office_desk_illuminance') | float }}"
+        state: >-
+          {% if trigger.id == 'tick' and is_number(this.state) %}
+            {{ this.state | float }}
+          {% else %}
+            {% set ns = namespace(pct=0) %}
+            {% for light in ['light.elgato_key_light_air_ambient', 'light.elgato_key_light_air_camera'] %}
+              {% if is_state(light, 'on') %}
+                {% set ns.pct = ns.pct + ((state_attr(light, 'brightness') | int(0)) * 100 / 255) | round(0) %}
+              {% endif %}
+            {% endfor %}
+            {% set spill = states('input_number.desk_face_light_spill_lux_per_pct') | float(0) * ns.pct %}
+            {{ ([states('sensor.office_desk_illuminance') | float - spill, 0] | max) | round(1) }}
+          {% endif %}
 
 sensor:
   # 60 s time-weighted average, so a white screen flashing on the sensor does not move the lights.
