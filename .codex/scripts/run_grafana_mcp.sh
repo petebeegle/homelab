@@ -7,16 +7,17 @@ repo_root="$(cd -- "$script_dir/../.." && pwd)"
 GRAFANA_URL="${GRAFANA_URL:-https://monitoring.lab.petebeegle.com}"
 
 if [[ -z "${GRAFANA_SERVICE_ACCOUNT_TOKEN:-}" ]]; then
-  state_path="$repo_root/terraform/external/grafana/terraform.tfstate"
-  if ! GRAFANA_SERVICE_ACCOUNT_TOKEN="$(terraform output -state="$state_path" -raw mcp_token 2>/dev/null)"; then
-    printf 'ERROR: failed to load Grafana MCP token from Terraform state at %s.\n' "$state_path" >&2
-    printf 'Run terraform apply in terraform/external/grafana/ or set GRAFANA_SERVICE_ACCOUNT_TOKEN in the process environment.\n' >&2
+  # The token is an output of terraform/external/grafana, whose state is in the S3 bucket.
+  # shellcheck source=tools/terraform/state_keys.sh
+  . "$repo_root/tools/terraform/state_keys.sh"
+  if ! load_state_keys; then
+    printf 'ERROR: cannot read the Grafana MCP token without the S3 state keys.\n' >&2
     exit 1
   fi
-
-  if [[ -z "$GRAFANA_SERVICE_ACCOUNT_TOKEN" ]]; then
-    printf 'ERROR: Grafana MCP token loaded from Terraform state is empty.\n' >&2
-    printf 'Run terraform apply in terraform/external/grafana/ or set GRAFANA_SERVICE_ACCOUNT_TOKEN in the process environment.\n' >&2
+  if ! GRAFANA_SERVICE_ACCOUNT_TOKEN="$(terraform -chdir="$repo_root/terraform/external/grafana" output -raw mcp_token 2>/dev/null)" \
+    || [[ -z "$GRAFANA_SERVICE_ACCOUNT_TOKEN" ]]; then
+    printf 'ERROR: no mcp_token output in terraform/external/grafana (docs/runbooks/terraform-state.md).\n' >&2
+    printf 'Apply that root, or set GRAFANA_SERVICE_ACCOUNT_TOKEN in the process environment.\n' >&2
     exit 1
   fi
 fi

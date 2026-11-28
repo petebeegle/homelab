@@ -10,45 +10,12 @@ if ! grep -Fxq "$kube_alias_source" "$alias_file"; then
   printf '%s\n' "$kube_alias_source" >> "$alias_file"
 fi
 
-# Extract terraform output to a file with restricted permissions
-tf_output_to_file() {
-  local dir="$1"
-  local output_key="$2"
-  local output_file="$3"
-  local tmp_file
-
-  mkdir -p "$(dirname "$output_file")"
-  tmp_file="$(mktemp "${output_file}.tmp.XXXXXX")"
-  if terraform output -state="$dir" -raw "$output_key" > "$tmp_file" 2>/dev/null; then
-    chmod 600 "$tmp_file"
-    mv "$tmp_file" "$output_file"
-    return 0
-  fi
-  rm -f "$tmp_file"
-  return 1
-}
-
-# Operator files from Terraform outputs
-operator_files=(
-  "development|terraform/development|kubeconfig|${HOME}/.kube/homelab-development.config"
-  "development|terraform/development|talosconfig|${HOME}/.talos/homelab-development.config"
-  "production|terraform/production|kubeconfig|${HOME}/.kube/homelab-production.config"
-  "production|terraform/production|talosconfig|${HOME}/.talos/homelab-production.config"
-)
-
-for operator_file in "${operator_files[@]}"; do
-  IFS='|' read -r environment dir output_key output_file <<< "$operator_file"
-  if ! tf_output_to_file "$dir/terraform.tfstate" "$output_key" "$output_file"; then
-    echo "WARNING: ${environment} ${output_key} output is unavailable from ${dir}; leaving ${output_file} unchanged"
-  fi
-done
-
-# Grafana MCP token
-GRAFANA_SERVICE_ACCOUNT_TOKEN=$(terraform output -state=terraform/external/grafana/terraform.tfstate -raw mcp_token 2>/dev/null || true)
-if [[ -z "$GRAFANA_SERVICE_ACCOUNT_TOKEN" ]]; then
-  echo "WARNING: GRAFANA_SERVICE_ACCOUNT_TOKEN is empty — run 'terraform apply' in terraform/external/grafana/ to provision the token"
+# Operator files (kubeconfig, talosconfig) from Terraform state in the S3 bucket.
+# This needs the S3 keys, which a fresh container start usually lacks; the script
+# then leaves the existing files alone. Run it by hand after `op signin`.
+if ! tools/terraform/operator_files.sh; then
+  echo "WARNING: operator files not refreshed; run tools/terraform/operator_files.sh once op is signed in"
 fi
-export GRAFANA_SERVICE_ACCOUNT_TOKEN
 
 # Codex sandbox prerequisite. This should already be present from the
 # devcontainer image build, but keep a clear warning if the container was not
