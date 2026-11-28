@@ -58,7 +58,13 @@ class FluxInstallVersionGuardTest(unittest.TestCase):
         }
 
     def run_script(self, **env: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(["bash", str(self.script)], env={**self.env, **env}, capture_output=True, text=True)
+        # The way terraform_data.bootstrap_script runs it: `env bash <path>` from the root's directory.
+        elsewhere = self.tmp / "terraform-root"
+        elsewhere.mkdir(exist_ok=True)
+        return subprocess.run(
+            ["/usr/bin/env", "bash", str(self.script)],
+            cwd=elsewhere, env={**self.env, **env}, capture_output=True, text=True,
+        )
 
     def calls(self) -> str:
         return self.log.read_text(encoding="utf-8")
@@ -87,6 +93,24 @@ class FluxInstallVersionGuardTest(unittest.TestCase):
     def test_the_cluster_is_read_with_the_bootstrap_kubeconfig(self) -> None:
         self.run_script(FAKE_CLUSTER_FLUX="v2.9.6", KUBECONFIG="/kc/prod")
         self.assertIn("-n flux-system get deployment source-controller", self.calls())
+
+
+class BootstrapProvisionerTest(unittest.TestCase):
+    def provisioner(self, root: str) -> str:
+        text = (REPO_ROOT / "terraform" / root / "main.tf").read_text(encoding="utf-8")
+        live = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        block = live.split('resource "terraform_data" "bootstrap_script" {', 1)[1]
+        return block.split('provisioner "local-exec" {', 1)[1].split("\n  }\n", 1)[0]
+
+    def test_both_roots_run_the_script_file_so_it_can_find_its_sibling(self) -> None:
+        # command = file(...) passed the script's text to `bash -c`: BASH_SOURCE was unset, so
+        # flux-install.sh could not find install-flux-bootstrap-secrets.sh and exited 127.
+        for root in ("development", "production"):
+            with self.subTest(root=root):
+                block = self.provisioner(root)
+                self.assertRegex(block, r'interpreter\s*=\s*\["/usr/bin/env", "bash"\]')
+                self.assertRegex(block, r'command\s*=\s*abspath\("\$\{path\.module\}/\.\./scripts/flux-install\.sh"\)')
+                self.assertNotIn("file(", block)
 
 
 if __name__ == "__main__":
