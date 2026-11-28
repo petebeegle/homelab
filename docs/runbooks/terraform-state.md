@@ -63,6 +63,20 @@ To store a root for the first time, use `op document create
 terraform/<root>/terraform.tfvars --vault terraform --title "Terraform
 tfvars <root>" --file-name terraform.tfvars`.
 
+## Operator files
+
+`~/.kube/homelab-<cluster>.config` and `~/.talos/homelab-<cluster>.config` are
+outputs of the cluster roots. Rewrite them from the bucket with:
+
+```sh
+tools/terraform/operator_files.sh
+```
+
+It takes the keys from the environment or from 1Password
+(`tools/terraform/state_keys.sh`) and replaces a file only with a non-empty
+output. `.devcontainer/poststart.sh` runs it at every container start; without
+keys it changes nothing. The Grafana MCP launcher reads `mcp_token` the same way.
+
 ## A checkout that used local state
 
 A checkout made before the backends existed has a `.terraform/` set up for local

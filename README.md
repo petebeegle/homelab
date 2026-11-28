@@ -46,7 +46,7 @@ cd terraform/external/grafana
 terraform init
 terraform apply
 ```
-This creates an `agent-service-account` Viewer service account in Grafana and outputs a token. The devcontainer's `poststart.sh` exports it automatically as `GRAFANA_SERVICE_ACCOUNT_TOKEN`.
+This creates an `agent-service-account` Viewer service account in Grafana and outputs a token. `.codex/scripts/run_grafana_mcp.sh` reads it from that root's state in the S3 bucket when the Grafana MCP server starts ([Terraform state](./docs/runbooks/terraform-state.md)).
 
 ### 3. Create the cluster
 Create and bootstrap production via terraform!
