@@ -1,3 +1,162 @@
 ---
 homeassistant:
   customize: {}
+
+# Desk face light: keep the face evenly lit on the locked-exposure Facecam as daylight
+# changes. See docs/runbooks/home-assistant.md ("Desk face light") for tuning.
+# No `initial:` on the helpers below: their values are tuned in the UI and restored
+# across restarts. On first deploy the switch is off, so nothing acts until tuned.
+input_boolean:
+  desk_face_light_auto:
+    name: Desk Face Light Auto
+    icon: mdi:account-box
+
+input_number:
+  desk_face_light_dark_lux:
+    name: Desk Face Light Dark Lux
+    icon: mdi:weather-night
+    min: 0
+    max: 5000
+    step: 5
+    unit_of_measurement: lx
+    mode: box
+  desk_face_light_bright_lux:
+    name: Desk Face Light Bright Lux
+    icon: mdi:weather-sunny
+    min: 0
+    max: 5000
+    step: 5
+    unit_of_measurement: lx
+    mode: box
+  desk_face_light_min_pct:
+    name: Desk Face Light Min Brightness
+    icon: mdi:brightness-4
+    min: 1
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+  desk_face_light_max_pct:
+    name: Desk Face Light Max Brightness
+    icon: mdi:brightness-7
+    min: 1
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+  desk_face_light_camera_ratio:
+    name: Desk Face Light Camera Ratio
+    icon: mdi:scale-balance
+    min: 10
+    max: 200
+    step: 1
+    unit_of_measurement: "%"
+
+# Re-read the desk sensor every 10 s (and on every change). The statistics sensor drops
+# samples older than max_age, so a sensor that reports rarely would otherwise turn one new
+# reading into the whole "average"; regular samples keep the 60 s window full.
+template:
+  - triggers:
+      - trigger: state
+        entity_id: sensor.office_desk_illuminance
+      - trigger: time_pattern
+        seconds: "/10"
+    sensor:
+      - name: Desk Face Light Lux Sample
+        unique_id: desk_face_light_lux_sample
+        unit_of_measurement: lx
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.office_desk_illuminance')) }}"
+        state: "{{ states('sensor.office_desk_illuminance') | float }}"
+        attributes:
+          sampled_at: "{{ now().isoformat() }}"
+
+sensor:
+  # 60 s time-weighted average, so a white screen flashing on the sensor does not move the lights.
+  - platform: statistics
+    name: Desk Face Light Ambient Lux
+    unique_id: desk_face_light_ambient_lux
+    entity_id: sensor.desk_face_light_lux_sample
+    state_characteristic: average_step
+    max_age:
+      seconds: 60
+    keep_last_sample: true
+    sampling_size: 1000
+    precision: 0
+
+automation:
+  - id: desk_face_light_balance
+    alias: Desk Face Light Balance
+    description: >-
+      Hold face brightness on the desk camera: as the smoothed desk lux falls from
+      bright to dark, raise the Elgatos from min to max. Only adjusts lights that are on.
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: state
+        entity_id: sensor.desk_face_light_ambient_lux
+        id: lux
+      - trigger: state
+        entity_id:
+          - light.elgato_key_light_air_ambient
+          - light.elgato_key_light_air_camera
+        from: "off"
+        to: "on"
+        id: light_on
+      - trigger: state
+        entity_id: input_boolean.desk_face_light_auto
+        to: "on"
+        id: tuning
+      - trigger: state
+        entity_id:
+          - input_number.desk_face_light_dark_lux
+          - input_number.desk_face_light_bright_lux
+          - input_number.desk_face_light_min_pct
+          - input_number.desk_face_light_max_pct
+          - input_number.desk_face_light_camera_ratio
+        id: tuning
+    conditions:
+      - condition: state
+        entity_id: input_boolean.desk_face_light_auto
+        state: "on"
+      - condition: template
+        value_template: >-
+          {{ is_number(states('sensor.desk_face_light_ambient_lux'))
+             and states('input_number.desk_face_light_bright_lux') | float(0)
+                 > states('input_number.desk_face_light_dark_lux') | float(0)
+             and states('input_number.desk_face_light_max_pct') | float(0)
+                 >= states('input_number.desk_face_light_min_pct') | float(0) }}
+    actions:
+      - variables:
+          lux: "{{ states('sensor.desk_face_light_ambient_lux') | float }}"
+          dark: "{{ states('input_number.desk_face_light_dark_lux') | float }}"
+          bright: "{{ states('input_number.desk_face_light_bright_lux') | float }}"
+          min_pct: "{{ states('input_number.desk_face_light_min_pct') | float }}"
+          max_pct: "{{ states('input_number.desk_face_light_max_pct') | float }}"
+          ratio: "{{ states('input_number.desk_face_light_camera_ratio') | float }}"
+          frac: "{{ [[(lux - dark) / (bright - dark), 0] | max, 1] | min }}"
+          ambient_pct: "{{ (max_pct - frac * (max_pct - min_pct)) | round(0) | int }}"
+          camera_pct: "{{ [[(ambient_pct * ratio / 100) | round(0) | int, 1] | max, 100] | min }}"
+          transition: "{{ 5 if trigger.id == 'lux' else 1 }}"
+      - repeat:
+          for_each:
+            - entity: light.elgato_key_light_air_ambient
+              target: "{{ ambient_pct }}"
+            - entity: light.elgato_key_light_air_camera
+              target: "{{ camera_pct }}"
+          sequence:
+            - variables:
+                current: "{{ ((state_attr(repeat.item.entity, 'brightness') | int(0)) * 100 / 255) | round(0) | int }}"
+                forced: >-
+                  {{ trigger.id == 'tuning'
+                     or (trigger.id == 'light_on' and trigger.entity_id == repeat.item.entity) }}
+            - if:
+                - condition: template
+                  value_template: >-
+                    {{ is_state(repeat.item.entity, 'on')
+                       and (forced or (repeat.item.target | int - current) | abs >= 3) }}
+              then:
+                - action: light.turn_on
+                  target:
+                    entity_id: "{{ repeat.item.entity }}"
+                  data:
+                    brightness_pct: "{{ repeat.item.target | int }}"
+                    transition: "{{ transition }}"

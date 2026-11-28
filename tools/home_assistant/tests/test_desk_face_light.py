@@ -1,0 +1,158 @@
+"""Behavior tests for the desk face light package (kubernetes/apps/home-assistant/base/config/packages/code_first.yaml).
+
+Boots the pinned Home Assistant image with the real package; see docs/runbooks/home-assistant.md.
+Tuning used throughout: dark 50 lx, bright 1050 lx, min 10 %, max 60 %, camera ratio 50 %, so
+ambient = round(60 - 50 * clamp((lux - 50) / 1000, 0, 1)) and camera = round(ambient / 2).
+"""
+from __future__ import annotations
+
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import ha_probe  # noqa: E402
+
+PACKAGE = ha_probe.REPO_ROOT / "kubernetes/apps/home-assistant/base/config/packages/code_first.yaml"
+AMBIENT = "light.elgato_key_light_air_ambient"
+CAMERA = "light.elgato_key_light_air_camera"
+LIGHTS = (AMBIENT, CAMERA)
+SMOOTHED = "sensor.desk_face_light_ambient_lux"
+RAW = "sensor.office_desk_illuminance"
+SWITCH = "input_boolean.desk_face_light_auto"
+TUNING = {"dark_lux": 50, "bright_lux": 1050, "min_pct": 10, "max_pct": 60, "camera_ratio": 50}
+
+
+def number(name, value):
+    return {"call": "input_number.set_value", "data": {"entity_id": f"input_number.desk_face_light_{name}", "value": value}}
+
+
+def switch(on):
+    return {"call": f"input_boolean.turn_{'on' if on else 'off'}", "data": {"entity_id": SWITCH}}
+
+
+def lux(value, entity=SMOOTHED):
+    return {"set": entity, "state": str(value), "attributes": {"unit_of_measurement": "lx"}}
+
+
+def light(entity, state, brightness=0):
+    return {"set": entity, "state": state, "attributes": {"brightness": brightness}}
+
+
+def setup_steps():
+    return [light(AMBIENT, "on"), light(CAMERA, "on"), *(number(k, v) for k, v in TUNING.items()), switch(True)]
+
+
+def call(entity, pct, transition):
+    return {"domain": "light", "service": "turn_on", "data": {"entity_id": [entity], "brightness_pct": pct, "transition": transition}}
+
+
+def last_pct(calls, entity):
+    pcts = [c["data"]["brightness_pct"] for c in calls if c["data"]["entity_id"] == [entity]]
+    return pcts[-1] if pcts else None
+
+
+def run(segments, **kwargs):
+    return ha_probe.run_probe({"code_first.yaml": PACKAGE.read_text()}, segments, **kwargs)
+
+
+class DeskFaceLightTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.result = run(
+            [
+                {"name": "setup", "steps": setup_steps()},
+                {"name": "midpoint", "steps": [lux(450)]},
+                {"name": "deadband", "steps": [lux(470)]},
+                {"name": "clamp_dark", "steps": [lux(0)]},
+                {"name": "clamp_bright", "steps": [lux(5000)]},
+                {"name": "ratio_clamp", "steps": [number("camera_ratio", 200), lux(0)]},
+                {"name": "reset_ratio", "steps": [number("camera_ratio", 50)]},
+                {"name": "only_on", "steps": [light(CAMERA, "off", 76), lux(250)]},
+                {"name": "light_on", "steps": [lux(250), light(CAMERA, "on", 76)]},
+                {"name": "switch_off", "steps": [switch(False), lux(890)]},
+                {"name": "switch_on", "steps": [switch(True)]},
+                {"name": "unavailable", "steps": [lux("unavailable"), lux("unknown")]},
+                {"name": "invalid_equal", "steps": [number("bright_lux", 50), lux(300)]},
+                {"name": "restore_bright", "steps": [number("bright_lux", 1050)]},
+                {"name": "invalid_minmax", "steps": [number("min_pct", 70), lux(600)]},
+                {"name": "restore_min", "steps": [number("min_pct", 10)]},
+            ]
+        )
+        cls.segments = cls.result["segments"]
+
+    def test_package_loads_cleanly(self):
+        self.assertEqual(self.result["errors"], [])
+
+    def test_curve_midpoint(self):
+        self.assertCountEqual(self.segments["midpoint"], [call(AMBIENT, 40, 5), call(CAMERA, 20, 5)])
+
+    def test_deadband(self):
+        self.assertEqual(self.segments["deadband"], [])
+
+    def test_clamps(self):
+        self.assertCountEqual(self.segments["clamp_dark"], [call(AMBIENT, 60, 5), call(CAMERA, 30, 5)])
+        self.assertCountEqual(self.segments["clamp_bright"], [call(AMBIENT, 10, 5), call(CAMERA, 5, 5)])
+        self.assertEqual(last_pct(self.segments["ratio_clamp"], AMBIENT), 60)
+        self.assertEqual(last_pct(self.segments["ratio_clamp"], CAMERA), 100)
+
+    def test_only_lights_that_are_on(self):
+        self.assertEqual(self.segments["only_on"], [call(AMBIENT, 50, 5)])
+
+    def test_light_switched_on_gets_target(self):
+        self.assertEqual(self.segments["light_on"], [call(CAMERA, 25, 1)])
+
+    def test_switch_off_does_nothing(self):
+        self.assertEqual(self.segments["switch_off"], [])
+
+    def test_switch_on_applies_target(self):
+        self.assertCountEqual(self.segments["switch_on"], [call(AMBIENT, 18, 1), call(CAMERA, 9, 1)])
+
+    def test_unavailable_lux_does_nothing(self):
+        self.assertEqual(self.segments["unavailable"], [])
+
+    def test_invalid_tuning_does_nothing(self):
+        self.assertEqual(self.segments["invalid_equal"], [])
+        self.assertEqual(self.segments["invalid_minmax"], [])
+
+    def test_never_turns_off_or_sends_color(self):
+        for name, calls in self.segments.items():
+            for c in calls:
+                self.assertEqual(c["service"], "turn_on", (name, c))
+                self.assertNotIn("color_temp_kelvin", c["data"], (name, c))
+
+
+class RawSensorTest(unittest.TestCase):
+    def test_raw_sensor_spike_ignored_sustained_change_applied(self):
+        result = run(
+            [
+                {"name": "baseline", "steps": [*setup_steps(), lux(450, RAW), {"wait": 65}]},
+                {"name": "spike", "steps": [lux(650, RAW), {"wait": 5}, lux(450, RAW), {"wait": 5}]},
+                {"name": "sustained", "steps": [lux(950, RAW), {"wait": 70}]},
+            ]
+        )
+        segments = result["segments"]
+        self.assertEqual(last_pct(segments["baseline"], AMBIENT), 40)
+        self.assertEqual(last_pct(segments["baseline"], CAMERA), 20)
+        self.assertEqual(segments["spike"], [])
+        # The target at 950 lx is 15 %; the 3-point deadband may stop the ramp up to 2 points short.
+        self.assertLess(abs(last_pct(segments["sustained"], AMBIENT) - 15), 3, segments["sustained"])
+        self.assertTrue(all(c["data"]["transition"] == 5 for c in segments["sustained"]), segments["sustained"])
+
+
+class RestartTest(unittest.TestCase):
+    def test_tuning_survives_restart(self):
+        directory = Path(tempfile.mkdtemp(prefix="ha-probe-restart-"))
+        self.addCleanup(shutil.rmtree, directory, True)
+        run([{"name": "tune", "steps": setup_steps()}], config_dir=directory)
+        states = run([], config_dir=directory)["states"]
+        for name, value in TUNING.items():
+            self.assertEqual(float(states[f"input_number.desk_face_light_{name}"]["state"]), value, name)
+        self.assertEqual(states[SWITCH]["state"], "on")
+
+
+if __name__ == "__main__":
+    unittest.main()

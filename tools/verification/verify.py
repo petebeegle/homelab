@@ -19,6 +19,10 @@ EXCLUDED = {
     "tools/development/tests/test_jellyfin_manifests.py": (
         "needs the jellyfin Helm chart repository; the Kubernetes job in ci.yml adds it and runs this test"
     ),
+    "tools/home_assistant/tests/test_desk_face_light.py": (
+        "boots the 2.4 GB pinned Home Assistant image in Docker; run by hand when changing the "
+        "Home Assistant package (docs/runbooks/home-assistant.md)"
+    ),
     "tools/home_assistant/tests/test_ha_probe.py": (
         "boots the 2.4 GB pinned Home Assistant image in Docker; run by hand when changing the "
         "Home Assistant package (docs/runbooks/home-assistant.md)"
