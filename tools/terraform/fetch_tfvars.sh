@@ -3,13 +3,13 @@
 #
 #   tools/terraform/fetch_tfvars.sh [root ...]     (default: every root)
 #
-# Each file is the 1Password document "Terraform tfvars <root>" in the "cluster bootstrap"
+# Each file is the 1Password document "Terraform tfvars <root>" in the "terraform"
 # vault (docs/runbooks/terraform-state.md). A file already in place is kept, never
 # overwritten. Needs a signed-in `op`.
 set -euo pipefail
 
 ROOTS=(development external/grafana external/nexus external/synology production)
-VAULT="cluster bootstrap"
+VAULT="terraform"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 wanted=("$@")

@@ -19,12 +19,12 @@ bucket, its own key, a lock, and no credentials in code.
 ## Credentials
 
 The backend reads the gateway's keys from the environment. They are in the
-1Password item "Terraform state S3" in the "cluster bootstrap" vault:
+1Password item "Terraform state S3" in the "terraform" vault:
 
 ```sh
 eval "$(op signin)"
-export AWS_ACCESS_KEY_ID="$(op read 'op://cluster bootstrap/Terraform state S3/username')"
-export AWS_SECRET_ACCESS_KEY="$(op read 'op://cluster bootstrap/Terraform state S3/credential')"
+export AWS_ACCESS_KEY_ID="$(op read 'op://terraform/Terraform state S3/username')"
+export AWS_SECRET_ACCESS_KEY="$(op read 'op://terraform/Terraform state S3/credential')"
 ```
 
 Every `init`, `plan` and `apply` needs them, including a hand run of
@@ -32,11 +32,19 @@ Every `init`, `plan` and `apply` needs them, including a hand run of
 development root. Without them, `init` fails with "No valid credential sources
 found". The `ci.yml` checks run `init -backend=false` and need no keys.
 
+Coding agents read the same items through the 1Password service account
+`claude-terraform`. It has read-only access to the `terraform` vault and nothing
+else; it cannot see `cluster bootstrap`. Its token is `OP_SERVICE_ACCOUNT_TOKEN`
+in the git-ignored, mode-0600 `.claude/settings.local.json`, so `op read` works
+in the agent's shell without a sign-in. It was created on 2026-11-28 with a
+90-day expiry. Renew or revoke it in 1Password under Developer → Service
+Accounts. Agents plan; applies stay with a person.
+
 ## Inputs: `terraform.tfvars`
 
 Each root's `terraform.tfvars` is ignored by git and kept in 1Password as the
 document "Terraform tfvars <root>" (for example "Terraform tfvars
-external/grafana") in the "cluster bootstrap" vault. In a fresh clone, put them
+external/grafana") in the "terraform" vault. In a fresh clone, put them
 in place without printing them:
 
 ```sh
@@ -48,11 +56,11 @@ It keeps any `terraform.tfvars` already there and exits non-zero if a document
 is missing. After changing a root's file, update its document:
 
 ```sh
-op document edit "Terraform tfvars <root>" terraform/<root>/terraform.tfvars --vault "cluster bootstrap"
+op document edit "Terraform tfvars <root>" terraform/<root>/terraform.tfvars --vault terraform
 ```
 
 To store a root for the first time, use `op document create
-terraform/<root>/terraform.tfvars --vault "cluster bootstrap" --title "Terraform
+terraform/<root>/terraform.tfvars --vault terraform --title "Terraform
 tfvars <root>" --file-name terraform.tfvars`.
 
 ## A checkout that used local state

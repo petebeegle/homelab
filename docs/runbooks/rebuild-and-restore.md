@@ -9,8 +9,8 @@ from zero. Each step links to the runbook that has the detail.
 |------|-------|---------|
 | Desired state: manifests, Terraform, scripts | GitHub `petebeegle/homelab` | GitHub is lost |
 | Terraform state, every root | S3 bucket `terraform-state` on the NAS ([Terraform state](./terraform-state.md)) | the NAS is lost (#555) |
-| `terraform.tfvars`, every root | 1Password, "Terraform tfvars <root>" in `cluster bootstrap` | 1Password is lost |
-| S3 gateway keys | 1Password, "Terraform state S3" in `cluster bootstrap` | 1Password is lost |
+| `terraform.tfvars`, every root | 1Password, "Terraform tfvars <root>" in `terraform` | 1Password is lost |
+| S3 gateway keys | 1Password, "Terraform state S3" in `terraform` | 1Password is lost |
 | 1Password operator tokens | 1Password, `onepassword-<cluster>-operator` in `cluster bootstrap` ([1Password operator](./onepassword-operator.md)) | 1Password is lost |
 | SOPS Age key (production secrets) | 1Password, "SOPS age key" in `cluster bootstrap`; used from `~/.config/sops/age/keys.agekey` | 1Password is lost |
 | App data (PVCs) | NFS on the NAS, `/volume2/Homelab/nfs-csi-<namespace>-<pvc>`, `Retain` | the NAS is lost (#555) |
