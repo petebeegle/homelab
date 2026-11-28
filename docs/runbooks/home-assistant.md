@@ -114,10 +114,13 @@ How it works:
   lux. The camera light runs at `input_number.desk_face_light_camera_ratio`
   percent of the ambient light, which corrects any left/right imbalance.
 - Automation `desk_face_light_balance` changes a light only when its target
-  moves by 3 points or more, with a 5 s fade. It adjusts only lights that are
-  on. It never turns a light on or off and never changes color temperature.
-- Switching a light on, turning `input_boolean.desk_face_light_auto` on, or
-  changing a slider applies the target straight away with a 1 s fade.
+  moves by 3 points or more. The Elgato integration ignores `transition`, so
+  the automation fades by hand in 5 steps about 1 s apart. It adjusts only
+  lights that are on. It never turns a light on or off and never changes color
+  temperature. If one light is unreachable, the other is still adjusted.
+- Switching a light on (or a light coming back from unavailable), turning
+  `input_boolean.desk_face_light_auto` on, or changing a slider jumps straight
+  to the target.
 - Bad tuning (bright lux not above dark lux, or min above max) and an
   unavailable sensor leave the lights alone.
 

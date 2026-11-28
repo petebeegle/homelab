@@ -52,7 +52,8 @@ input_number:
 
 # Re-read the desk sensor every 10 s (and on every change). The statistics sensor drops
 # samples older than max_age, so a sensor that reports rarely would otherwise turn one new
-# reading into the whole "average"; regular samples keep the 60 s window full.
+# reading into the whole "average"; regular samples keep the 60 s window full. An unchanged
+# re-read is a state report, which statistics counts as a sample without a recorder row.
 template:
   - triggers:
       - trigger: state
@@ -66,8 +67,6 @@ template:
         state_class: measurement
         availability: "{{ is_number(states('sensor.office_desk_illuminance')) }}"
         state: "{{ states('sensor.office_desk_illuminance') | float }}"
-        attributes:
-          sampled_at: "{{ now().isoformat() }}"
 
 sensor:
   # 60 s time-weighted average, so a white screen flashing on the sensor does not move the lights.
@@ -91,14 +90,17 @@ automation:
     mode: queued
     max: 10
     triggers:
+      # `to: ~` ignores attribute-only updates (statistics rewrites its attributes often).
       - trigger: state
         entity_id: sensor.desk_face_light_ambient_lux
+        to: ~
         id: lux
+      # Switched on, or back from unavailable (Wi-Fi drop, power cycle).
       - trigger: state
         entity_id:
           - light.elgato_key_light_air_ambient
           - light.elgato_key_light_air_camera
-        from: "off"
+        not_from: "on"
         to: "on"
         id: light_on
       - trigger: state
@@ -135,28 +137,45 @@ automation:
           frac: "{{ [[(lux - dark) / (bright - dark), 0] | max, 1] | min }}"
           ambient_pct: "{{ (max_pct - frac * (max_pct - min_pct)) | round(0) | int }}"
           camera_pct: "{{ [[(ambient_pct * ratio / 100) | round(0) | int, 1] | max, 100] | min }}"
-          transition: "{{ 5 if trigger.id == 'lux' else 1 }}"
+          # Lights to move: on, and either forced (switched on, switch/slider change) or
+          # at least 3 points from target. Forced moves jump; lux-driven moves fade.
+          moves: >-
+            {% set ns = namespace(items=[]) %}
+            {% for item in [
+                 {'entity': 'light.elgato_key_light_air_ambient', 'target': ambient_pct},
+                 {'entity': 'light.elgato_key_light_air_camera', 'target': camera_pct}] %}
+              {% set current = ((state_attr(item.entity, 'brightness') | int(0)) * 100 / 255) | round(0) | int %}
+              {% set forced = trigger.id == 'tuning'
+                   or (trigger.id == 'light_on' and trigger.entity_id == item.entity) %}
+              {% if is_state(item.entity, 'on') and (forced or (item.target - current) | abs >= 3) %}
+                {% set ns.items = ns.items + [{'entity': item.entity, 'start': current,
+                     'target': item.target, 'steps': 1 if forced else 5}] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.items }}
+          steps: "{{ moves | map(attribute='steps') | max if moves else 0 }}"
+      # The Elgato integration ignores `transition`, so fade by hand: up to 5
+      # interpolated steps about 1 s apart.
       - repeat:
-          for_each:
-            - entity: light.elgato_key_light_air_ambient
-              target: "{{ ambient_pct }}"
-            - entity: light.elgato_key_light_air_camera
-              target: "{{ camera_pct }}"
+          count: "{{ steps }}"
           sequence:
             - variables:
-                current: "{{ ((state_attr(repeat.item.entity, 'brightness') | int(0)) * 100 / 255) | round(0) | int }}"
-                forced: >-
-                  {{ trigger.id == 'tuning'
-                     or (trigger.id == 'light_on' and trigger.entity_id == repeat.item.entity) }}
+                step: "{{ repeat.index }}"
             - if:
                 - condition: template
-                  value_template: >-
-                    {{ is_state(repeat.item.entity, 'on')
-                       and (forced or (repeat.item.target | int - current) | abs >= 3) }}
+                  value_template: "{{ step > 1 }}"
               then:
-                - action: light.turn_on
-                  target:
-                    entity_id: "{{ repeat.item.entity }}"
-                  data:
-                    brightness_pct: "{{ repeat.item.target | int }}"
-                    transition: "{{ transition }}"
+                - delay:
+                    seconds: 1
+            - repeat:
+                for_each: "{{ moves | selectattr('steps', '>=', step) | list }}"
+                sequence:
+                  # One unreachable light must not stop the other.
+                  - action: light.turn_on
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ repeat.item.entity }}"
+                    data:
+                      brightness_pct: >-
+                        {{ (repeat.item.start + (repeat.item.target - repeat.item.start)
+                            * step / repeat.item.steps) | round(0) | int }}
