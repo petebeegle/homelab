@@ -114,18 +114,18 @@ One-time setup:
    `-replace=random_password.s3_access_key -replace=random_password.s3_secret_key`
    to the apply, rebuild the project so the container reads the new `.env`, then
    update the 1Password item (step 4).
-4. Store its keys in 1Password as the item `Terraform state S3` in the `cluster bootstrap` vault, without printing them:
+4. Store its keys in 1Password as the item `Terraform state S3` in the `terraform` vault, without printing them:
    ```sh
    cd terraform/external/synology
-   op item create --vault "cluster bootstrap" --category "API Credential" --title "Terraform state S3" \
+   op item create --vault terraform --category "API Credential" --title "Terraform state S3" \
      "username=$(terraform output -raw s3_access_key)" \
      "credential=$(terraform output -raw s3_secret_key)" \
      "hostname=https://s3.petebeegle.com" >/dev/null
    ```
 5. Create the bucket and turn versioning on (safe to re-run):
    ```sh
-   export AWS_ACCESS_KEY_ID=$(op read "op://cluster bootstrap/Terraform state S3/username")
-   export AWS_SECRET_ACCESS_KEY=$(op read "op://cluster bootstrap/Terraform state S3/credential")
+   export AWS_ACCESS_KEY_ID=$(op read "op://terraform/Terraform state S3/username")
+   export AWS_SECRET_ACCESS_KEY=$(op read "op://terraform/Terraform state S3/credential")
    python3 tools/terraform/state_bucket.py
    ```
    `curl -s -o /dev/null -w '%{http_code}\n' https://s3.petebeegle.com/` answers

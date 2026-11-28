@@ -60,7 +60,7 @@ class FetchTfvarsTest(unittest.TestCase):
     def tfvars(self, root: str) -> Path:
         return self.tmp / "terraform" / root / "terraform.tfvars"
 
-    def test_fetches_every_root_from_the_cluster_bootstrap_vault(self) -> None:
+    def test_fetches_every_root_from_the_terraform_vault(self) -> None:
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
         for root in ROOTS:
@@ -70,7 +70,7 @@ class FetchTfvarsTest(unittest.TestCase):
         calls = self.log.read_text().splitlines()
         self.assertEqual(len(calls), len(ROOTS))
         for root, call in zip(ROOTS, calls):
-            self.assertTrue(call.startswith(f"document get Terraform tfvars {root} --vault cluster bootstrap "), call)
+            self.assertTrue(call.startswith(f"document get Terraform tfvars {root} --vault terraform "), call)
 
     def test_never_prints_the_contents(self) -> None:
         result = self.run_script()
