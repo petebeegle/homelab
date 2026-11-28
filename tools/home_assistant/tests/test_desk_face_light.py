@@ -179,13 +179,48 @@ class RawSensorTest(unittest.TestCase):
         self.assertLess(abs(last_pct(segments["sustained"], AMBIENT) - 15), 3, segments["sustained"])
 
 
+class SpillCompensationTest(unittest.TestCase):
+    """The desk sensor sees the Elgatos' own light. With spill 0.5 lx per brightness point
+    (summed over both lights), each report is corrected by the lights' level at that moment,
+    so the automation reacts to daylight only and does not chase its own output."""
+
+    def test_spill_subtracted_at_report_time_only(self):
+        tuning = {"dark_lux": 10, "bright_lux": 60, "min_pct": 5, "max_pct": 50, "camera_ratio": 100, "spill_lux_per_pct": 0.5}
+        result = run(
+            [
+                {
+                    "name": "first_report",
+                    # Both lights at 50 % add 50 lx: 70 lx raw is 20 lx of daylight -> 41 %.
+                    "steps": [
+                        light(AMBIENT, "on", 128),
+                        light(CAMERA, "on", 128),
+                        *(number(k, v) for k, v in tuning.items()),
+                        switch(True),
+                        lux(70, RAW),
+                        {"wait": 65},
+                    ],
+                },
+                # The lights moved to 41 %; until the sensor reports again the daylight estimate holds.
+                {"name": "between_reports", "steps": [{"wait": 30}]},
+                # Next report at the new light level: 20 lx daylight + 41 lx spill = 61 lx -> no change.
+                {"name": "next_report", "steps": [lux(61, RAW), {"wait": 65}]},
+            ]
+        )
+        segments = result["segments"]
+        self.assertEqual(last_pct(segments["first_report"], AMBIENT), 41)
+        self.assertEqual(last_pct(segments["first_report"], CAMERA), 41)
+        self.assertEqual(segments["between_reports"], [])
+        self.assertEqual(segments["next_report"], [])
+        self.assertEqual(float(result["states"][SMOOTHED]["state"]), 20)
+
+
 class RestartTest(unittest.TestCase):
     def test_tuning_survives_restart(self):
         directory = Path(tempfile.mkdtemp(prefix="ha-probe-restart-"))
         self.addCleanup(shutil.rmtree, directory, True)
-        run([{"name": "tune", "steps": setup_steps()}], config_dir=directory)
+        run([{"name": "tune", "steps": [*setup_steps(), number("spill_lux_per_pct", 0.5)]}], config_dir=directory)
         states = run([], config_dir=directory)["states"]
-        for name, value in TUNING.items():
+        for name, value in {**TUNING, "spill_lux_per_pct": 0.5}.items():
             self.assertEqual(float(states[f"input_number.desk_face_light_{name}"]["state"]), value, name)
         self.assertEqual(states[SWITCH]["state"], "on")
 

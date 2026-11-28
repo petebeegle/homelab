@@ -104,8 +104,15 @@ the camera brightens the picture when the room darkens and blows out the face.
 
 How it works:
 
-- `sensor.desk_face_light_lux_sample` re-reads `sensor.office_desk_illuminance`
-  every 10 s, and `sensor.desk_face_light_ambient_lux` averages it over 60 s
+- The desk sensor also sees the Elgatos' own light (about 0.5 lx per brightness
+  point, summed over both lights). Left in, the lights chase their own output and
+  pulse. `sensor.desk_face_light_lux_sample` therefore subtracts
+  `input_number.desk_face_light_spill_lux_per_pct` × the lights' current
+  brightness each time `sensor.office_desk_illuminance` reports. Between
+  reports it re-emits that corrected value every 10 s unchanged. A changed spill
+  value takes effect at the next sensor report. The sensor reports about every
+  5 minutes, so the lights react to daylight with up to that much delay.
+- `sensor.desk_face_light_ambient_lux` averages those samples over 60 s
   (time-weighted), so a white screen briefly lighting the sensor is ignored.
 - At or below `input_number.desk_face_light_dark_lux` the ambient light runs at
   `input_number.desk_face_light_max_pct`. At or above
@@ -128,17 +135,23 @@ None of the helpers set `initial:`, so the values tuned in the UI survive
 restarts. On first deploy the switch is off and the sliders sit at their
 minimums, so nothing acts until the user tunes and enables it.
 
-Tuning:
+Tuning (Auto off throughout steps 1–3; after each light change, wait for the next
+`sensor.office_desk_illuminance` report, up to about 5 minutes):
 
-1. Delete the old UI automation `desk_elgato_ambient_balance` and its
-   `desk_light_auto_balance` helper, so two automations do not fight.
-2. Read the desk lux with the curtain closed and fully open, and set dark and
-   bright lux to those readings. Start with max 50%, min 5%, and a camera
-   ratio of 100%. Then turn the switch on.
-3. Take a camera snapshot at full daylight, at partial daylight, and with the
+1. Disable or delete any other automation that sets these lights' brightness,
+   so two automations do not fight.
+2. Measure the spill: with the curtain fixed, read `sensor.office_desk_illuminance`
+   with both Elgatos off, then with both at 50%. Set **Desk Face Light Elgato
+   Spill** to the difference divided by 100.
+3. With both Elgatos **off**, read `sensor.office_desk_illuminance` with the
+   curtain closed and fully open, and set dark and bright lux to those readings.
+   Start with max 30%, min 5%, and a camera ratio of 100%. Then turn the switch on.
+4. Take a camera snapshot at full daylight, at partial daylight, and with the
    curtain closed. Compare face brightness and left/right balance. Raise max if
    the curtain-closed face is darker than the daylight face, lower min if the
    daylight face is too bright, and adjust the ratio to even out the sides.
+   If the lights pulse up and down every few minutes, the spill value is too
+   low.
 
 Behavior tests boot the pinned Home Assistant image in Docker against the real
 package. Run them by hand when changing it; they are excluded from the CI
