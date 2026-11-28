@@ -77,6 +77,19 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\n\\s*[A-Za-z_]+:\\s*\"(?<currentValue>[^\"]+)\""
       ],
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "The devcontainer flux CLI must match the clusters' Flux (terraform/scripts/flux-install.sh).",
+      "managerFilePatterns": [
+        "/(?:^|/)\\.devcontainer/devcontainer\\.json$/"
+      ],
+      "matchStrings": [
+        "\"ghcr\\.io/petebeegle/devcontainer-features/flux:\\d+\":\\s*\\{\\s*\"version\":\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "fluxcd/flux2",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
     }
   ],
   "terraform": {
@@ -89,7 +102,8 @@
       "groupName": "fluxcd",
       "matchFileNames": [
         "kubernetes/clusters/**/flux-system/gotk-components.yaml",
-        "kubernetes/clusters/**/flux-system/gotk-components.yml"
+        "kubernetes/clusters/**/flux-system/gotk-components.yml",
+        ".devcontainer/devcontainer.json"
       ],
       "matchPackageNames": [
         "fluxcd/flux2",
