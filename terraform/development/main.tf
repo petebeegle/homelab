@@ -138,7 +138,7 @@ resource "terraform_data" "bootstrap_script" {
   ]
 
   provisioner "local-exec" {
-    interpreter = ["/usr/bin/env", "bash", "-c"]
+    interpreter = ["/usr/bin/env", "bash"]
 
     environment = {
       FLUX_BOOTSTRAP_PATH            = var.flux_bootstrap_path
@@ -149,6 +149,6 @@ resource "terraform_data" "bootstrap_script" {
       OP_SERVICE_ACCOUNT_TOKEN_REF   = var.onepassword_service_account_token_ref
     }
 
-    command = file("${path.module}/../scripts/flux-install.sh")
+    command = abspath("${path.module}/../scripts/flux-install.sh")
   }
 }
