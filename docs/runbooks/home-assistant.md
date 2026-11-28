@@ -4,12 +4,12 @@ scope:
   - home-assistant
   - authentik
   - sso
-last_verified: 2026-07-03
+last_verified: 2026-11-28
 ---
 
 # Home Assistant
 
-Home Assistant runs as a declarative Kubernetes app from `ghcr.io/home-assistant/home-assistant:2026.7.0`. Its writable `/config` directory is backed by the `home-assistant-config` PVC on `nfs-csi-storage`; Git-owned YAML files are mounted over the runtime config files from ConfigMaps. Do not commit runtime `.storage` state.
+Home Assistant runs as a declarative Kubernetes app from the `ghcr.io/home-assistant/home-assistant` image pinned in `kubernetes/apps/home-assistant/base/deployment.yaml`. Its writable `/config` directory is backed by the `home-assistant-config` PVC on `nfs-csi-storage`; Git-owned YAML files are mounted over the runtime config files from ConfigMaps. Do not commit runtime `.storage` state.
 
 UI-managed automations live at `/config/automations.yaml` on the
 `home-assistant-config` PVC. Keep `automation: !include automations.yaml` in
@@ -64,11 +64,8 @@ add Git-owned Elgato controls as scenes, scripts, or package YAML in
 `config/scenes.yaml`, `config/scripts.yaml`, or `config/packages/code_first.yaml`.
 Leave UI-managed automations on the PVC at `/config/automations.yaml` unless an
 implementation intentionally moves a specific automation back to Git ownership.
-
-The desk Elgato ambient-balance automation is UI-managed runtime state. Do not
-re-add `input_boolean.desk_light_auto_balance` or automation id
-`desk_elgato_ambient_balance` to Git unless intentionally moving the behavior
-back to code.
+The desk Elgatos' automatic brightness is described in
+[Desk face light](#desk-face-light).
 
 Philips Hue V2 is a runtime config-flow integration, not a declarative Git-owned integration. Pair the Hue bridge through the Home Assistant UI while the bridge link button is available; Home Assistant stores the resulting config entry and tokens under `/config/.storage` on the `home-assistant-config` PVC. Do not commit Hue `.storage` files, `config_entries`, bridge credentials, access or refresh tokens, or fake integration YAML. Do not add an empty `hue.yaml` package as a placeholder.
 
@@ -91,3 +88,62 @@ After reconcile, acceptance should confirm:
 4. A `Home Assistant Users` member can sign in.
 5. A `Home Assistant Admins` member receives administrator access.
 6. `/?skip_oidc_redirect=true` still exposes the local Home Assistant fallback login once an owner has created local recovery credentials.
+
+## Desk face light
+
+The two desk Elgatos (`light.elgato_key_light_air_ambient` and
+`light.elgato_key_light_air_camera`) keep the face evenly lit on the desk
+camera as daylight changes. This behavior is Git-owned in
+`kubernetes/apps/home-assistant/base/config/packages/code_first.yaml`; its
+tuning values are UI-owned helpers.
+
+It depends on the Elgato Facecam 4K having fixed exposure. In Elgato Camera Hub,
+turn auto exposure off (ISO 7244 at the current shutter speed was right with the
+curtain open), fix the white balance, and turn HDR off. With auto exposure on,
+the camera brightens the picture when the room darkens and blows out the face.
+
+How it works:
+
+- `sensor.desk_face_light_lux_sample` re-reads `sensor.office_desk_illuminance`
+  every 10 s, and `sensor.desk_face_light_ambient_lux` averages it over 60 s
+  (time-weighted), so a white screen briefly lighting the sensor is ignored.
+- At or below `input_number.desk_face_light_dark_lux` the ambient light runs at
+  `input_number.desk_face_light_max_pct`. At or above
+  `input_number.desk_face_light_bright_lux` it runs at
+  `input_number.desk_face_light_min_pct`. In between, brightness is linear in
+  lux. The camera light runs at `input_number.desk_face_light_camera_ratio`
+  percent of the ambient light, which corrects any left/right imbalance.
+- Automation `desk_face_light_balance` changes a light only when its target
+  moves by 3 points or more. The Elgato integration ignores `transition`, so
+  the automation fades by hand in 5 steps about 1 s apart. It adjusts only
+  lights that are on. It never turns a light on or off and never changes color
+  temperature. If one light is unreachable, the other is still adjusted.
+- Switching a light on (or a light coming back from unavailable), turning
+  `input_boolean.desk_face_light_auto` on, or changing a slider jumps straight
+  to the target.
+- Bad tuning (bright lux not above dark lux, or min above max) and an
+  unavailable sensor leave the lights alone.
+
+None of the helpers set `initial:`, so the values tuned in the UI survive
+restarts. On first deploy the switch is off and the sliders sit at their
+minimums, so nothing acts until the user tunes and enables it.
+
+Tuning:
+
+1. Delete the old UI automation `desk_elgato_ambient_balance` and its
+   `desk_light_auto_balance` helper, so two automations do not fight.
+2. Read the desk lux with the curtain closed and fully open, and set dark and
+   bright lux to those readings. Start with max 50%, min 5%, and a camera
+   ratio of 100%. Then turn the switch on.
+3. Take a camera snapshot at full daylight, at partial daylight, and with the
+   curtain closed. Compare face brightness and left/right balance. Raise max if
+   the curtain-closed face is darker than the daylight face, lower min if the
+   daylight face is too bright, and adjust the ratio to even out the sides.
+
+Behavior tests boot the pinned Home Assistant image in Docker against the real
+package. Run them by hand when changing it; they are excluded from the CI
+harness because of the 2.4 GB image:
+
+```bash
+python3 -m unittest discover -s tools/home_assistant/tests -p 'test_*.py' -v
+```
