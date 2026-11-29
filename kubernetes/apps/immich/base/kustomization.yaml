@@ -8,7 +8,6 @@ resources:
   - app.yaml
   - metrics-service.yaml
   - httproute.yaml
-  - secret.yaml
 configMapGenerator:
   - name: immich-values
     namespace: immich

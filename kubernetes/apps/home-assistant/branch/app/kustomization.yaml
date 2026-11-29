@@ -2,8 +2,8 @@
 # Production's home-assistant (../../base), renamed for one branch environment on the
 # development cluster. Nothing here copies the app: change kubernetes/apps/home-assistant/
 # and the PR smoke test exercises it. Differences from production:
-# - no SOPS Secret (development cannot decrypt it): secrets.yaml comes from a ConfigMap
-#   of placeholders;
+# - production's 1Password item is not in development's vault: secrets.yaml comes from a
+#   ConfigMap of placeholders;
 # - the route is on the internal gateway only, at homeassistant-<slug>.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -21,13 +21,6 @@ configMapGenerator:
     files:
       - secrets.yaml
 patches:
-  - patch: |-
-      $patch: delete
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: home-assistant-secrets
-        namespace: home-assistant
   - target:
       kind: Namespace
       name: home-assistant
@@ -52,7 +45,7 @@ patches:
         template:
           spec:
             volumes:
-              - name: home-assistant-secrets
+              - name: home-assistant-secrets-yaml
                 secret: null
                 configMap:
                   name: home-assistant-branch-secrets

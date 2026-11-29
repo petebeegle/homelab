@@ -101,6 +101,30 @@ class ValidateSecretParityTest(unittest.TestCase):
         self.assertNotIn("secret-sentinel", output.getvalue())
         self.assertIn("Secret parity passed: 1/1", output.getvalue())
 
+    def test_only_checks_the_selected_secrets(self) -> None:
+        # After a batch moves, its legacy Secrets are gone; later batches select their own.
+        item = {"legacy_name": "legacy", "generated_name": "generated", "keys": ["password"], "type": "Opaque"}
+        inventory = {"items": [dict(item, namespace="moved"), dict(item, namespace="next")]}
+        secret = self.secret({"password": b"secret-sentinel"})
+        ready = {"status": {"conditions": [{"type": "Ready", "status": "True"}]}}
+        output = io.StringIO()
+        with mock.patch.object(
+            self.module, "run_json", side_effect=[ready, secret, secret]
+        ) as run_json, contextlib.redirect_stdout(output):
+            self.module.validate_live(Path("/tmp/prod.config"), inventory, only={("next", "legacy")})
+        self.assertTrue(all("next" in call.args[0] for call in run_json.call_args_list))
+        self.assertIn("Secret parity passed: 1/1", output.getvalue())
+
+    def test_selecting_a_secret_not_in_the_inventory_fails(self) -> None:
+        inventory = {"items": []}
+        with self.assertRaisesRegex(ValueError, "not in the inventory: nowhere/missing"):
+            self.module.validate_live(Path("/tmp/prod.config"), inventory, only={("nowhere", "missing")})
+
+    def test_secret_selection_parses_namespace_and_name(self) -> None:
+        self.assertEqual(self.module.parse_selection(["a/b", "c/d"]), {("a", "b"), ("c", "d")})
+        with self.assertRaisesRegex(ValueError, "NAMESPACE/NAME"):
+            self.module.parse_selection(["no-slash"])
+
 
 if __name__ == "__main__":
     unittest.main()

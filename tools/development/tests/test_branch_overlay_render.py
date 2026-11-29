@@ -39,7 +39,7 @@ HELM_RENDERED_SERVICES = {
 # Pod volumes a branch overlay may swap for something development can provide, and why.
 # Everything else in the pod spec must equal the real manifest.
 SWAPPED_VOLUMES = {
-    "home-assistant": {"home-assistant-secrets": "the SOPS Secret is production-only; placeholders come from a ConfigMap"},
+    "home-assistant": {"home-assistant-secrets-yaml": "the 1Password item is production-only; placeholders come from a ConfigMap"},
 }
 
 
@@ -229,9 +229,10 @@ class BranchOverlayRenderTest(unittest.TestCase):
     def test_immich_branch_reads_development_secrets_and_carries_no_production_ones(self) -> None:
         docs = documents(kustomize("kubernetes/apps/immich/branch"))
         self.assertEqual([name_of(d) for d in docs if kind_of(d) == "Secret"], [], "production's SOPS Secrets stay out of development")
-        release = next(d for d in docs if kind_of(d) == "HelmRelease")
+        # The branch uses production's values unchanged; they name the -onepassword Secrets.
+        values = next(d for d in docs if kind_of(d) == "ConfigMap" and name_of(d).startswith("immich-values"))
         for secret in ("immich-secrets-onepassword", "immich-postgres-user-onepassword"):
-            self.assertIn(secret, release)
+            self.assertIn(secret, values)
         cluster = next(d for d in docs if kind_of(d) == "Cluster")
         self.assertIn("name: immich-postgres-user-onepassword", cluster)
 

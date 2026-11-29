@@ -56,7 +56,7 @@ extraInitContainers:
       - name: JELLYFIN_OAUTH_CLIENT_SECRET
         valueFrom:
           secretKeyRef:
-            name: jellyfin-secrets
+            name: jellyfin-secrets-onepassword
             key: JELLYFIN_OAUTH_CLIENT_SECRET
       - name: JELLYFIN_PUBLIC_URL
         value: https://jellyfin.${cluster_domain}
