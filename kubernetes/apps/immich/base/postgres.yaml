@@ -16,7 +16,7 @@ spec:
       database: immich
       owner: immich
       secret:
-        name: immich-postgres-user
+        name: immich-postgres-user-onepassword
       dataChecksums: true
       postInitApplicationSQL:
         - CREATE EXTENSION IF NOT EXISTS vchord CASCADE;

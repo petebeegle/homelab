@@ -11,8 +11,10 @@ cloudflared tunnel login
 ```
 
 This generates a tunnel credentials JSON file in the user's Cloudflare
-configuration directory. Put the contents into `Secret/tunnel-credentials`; the
-pod consumes it as `credentials.json`.
+configuration directory. Store its contents in field `credentials.json` of the
+1Password item `k8s--cloudflare--tunnel-credentials` in vault `cluster production`.
+The operator writes it to `Secret/tunnel-credentials-onepassword`, which the pod
+mounts as `credentials.json`.
 
 ## Create A Tunnel
 

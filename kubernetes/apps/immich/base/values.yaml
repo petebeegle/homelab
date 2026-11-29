@@ -15,7 +15,7 @@ controllers:
           DB_PASSWORD:
             valueFrom:
               secretKeyRef:
-                name: immich-postgres-user
+                name: immich-postgres-user-onepassword
                 key: password
 server:
   service:
@@ -41,7 +41,7 @@ immich:
   persistence:
     library:
       existingClaim: immich-library
-  existingConfiguration: immich-secrets
+  existingConfiguration: immich-secrets-onepassword
   configurationKind: Secret
 valkey:
   enabled: true

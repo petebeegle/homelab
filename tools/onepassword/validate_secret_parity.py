@@ -96,14 +96,32 @@ def parse_namespace_overrides(values: list[str]) -> dict[str, str]:
     return overrides
 
 
+def parse_selection(values: list[str]) -> set[tuple[str, str]]:
+    selected: set[tuple[str, str]] = set()
+    for value in values:
+        namespace, sep, name = value.partition("/")
+        if not sep or not namespace or not name or "/" in name:
+            raise ValueError(f"--secret must be NAMESPACE/NAME, got {value!r}")
+        selected.add((namespace, name))
+    return selected
+
+
 def validate_live(
     kubeconfig: Path,
     inventory: dict[str, Any],
     namespace_overrides: dict[str, str] | None = None,
+    only: set[tuple[str, str]] | None = None,
 ) -> None:
     namespace_overrides = namespace_overrides or {}
+    items = inventory["items"]
+    if only:
+        known = {(item["namespace"], item["legacy_name"]) for item in items}
+        missing = sorted(only - known)
+        if missing:
+            raise ValueError("not in the inventory: " + ", ".join(f"{ns}/{name}" for ns, name in missing))
+        items = [item for item in items if (item["namespace"], item["legacy_name"]) in only]
     passed = 0
-    for item in inventory["items"]:
+    for item in items:
         namespace = namespace_overrides.get(item["namespace"], item["namespace"])
         base = ["kubectl", "--kubeconfig", str(kubeconfig), "-n", namespace, "get"]
         opi = run_json(base + ["onepassworditem", item["generated_name"], "-o", "json"])
@@ -114,7 +132,7 @@ def validate_live(
         compare_pair(legacy, generated, set(item["keys"]), item["type"])
         passed += 1
         print(f"PASS {namespace}/{item['legacy_name']} -> {item['generated_name']}")
-    print(f"Secret parity passed: {passed}/{len(inventory['items'])}")
+    print(f"Secret parity passed: {passed}/{len(items)}")
 
 
 def parse_args() -> argparse.Namespace:
@@ -128,6 +146,13 @@ def parse_args() -> argparse.Namespace:
         metavar="SOURCE=TARGET",
         help="Map an inventory namespace to its live namespace; repeat as needed",
     )
+    parser.add_argument(
+        "--secret",
+        action="append",
+        default=[],
+        metavar="NAMESPACE/NAME",
+        help="Check only this legacy Secret (inventory namespace); repeat as needed. Default: all",
+    )
     return parser.parse_args()
 
 
@@ -136,7 +161,7 @@ def main() -> int:
     try:
         inventory = load_inventory(args.inventory)
         overrides = parse_namespace_overrides(args.namespace_override)
-        validate_live(args.kubeconfig, inventory, overrides)
+        validate_live(args.kubeconfig, inventory, overrides, parse_selection(args.secret))
     except (OSError, ValueError, RuntimeError) as error:
         print(f"Secret parity failed: {error}", file=sys.stderr)
         return 1

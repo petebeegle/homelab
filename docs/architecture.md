@@ -100,13 +100,13 @@ This document is generated for agentic repo navigation. It records relationships
 | --- | --- | --- | --- | --- | --- |
 | `production` | `app-access-broker` | `./kubernetes/apps/access-broker` | `gateway`, `nfs-csi`, `app-cloudflare-tunnels` | `cluster-vars` | `no` |
 | `production` | `app-ci-runner` | `./kubernetes/apps/ci-runner` | `arc`, `onepassword-operator` | `(none)` | `no` |
-| `production` | `app-cloudflare-tunnels` | `./kubernetes/apps/cloudflare-tunnels` | `gateway` | `cluster-vars` | `sops` |
+| `production` | `app-cloudflare-tunnels` | `./kubernetes/apps/cloudflare-tunnels` | `gateway` | `cluster-vars` | `no` |
 | `production` | `app-external` | `./kubernetes/apps/external` | `gateway` | `cluster-vars` | `no` |
 | `production` | `app-foundryvtt` | `./kubernetes/apps/foundryvtt` | `gateway`, `nfs-csi` | `cluster-vars` | `no` |
-| `production` | `app-home-assistant` | `./kubernetes/apps/home-assistant` | `gateway`, `nfs-csi`, `authentik` | `cluster-vars` | `sops` |
+| `production` | `app-home-assistant` | `./kubernetes/apps/home-assistant` | `gateway`, `nfs-csi`, `authentik` | `cluster-vars` | `no` |
 | `production` | `app-homepage` | `./kubernetes/apps/homepage` | `gateway`, `metrics-server` | `cluster-vars` | `no` |
-| `production` | `app-immich` | `./kubernetes/apps/immich` | `gateway`, `nfs-csi`, `local-path-provisioner`, `cloudnative-pg`, `authentik` | `cluster-vars` | `sops` |
-| `production` | `app-jellyfin` | `./kubernetes/apps/jellyfin` | `gateway`, `nfs-csi`, `local-path-provisioner`, `intel-gpu-device-plugin` | `cluster-vars` | `sops` |
+| `production` | `app-immich` | `./kubernetes/apps/immich` | `gateway`, `nfs-csi`, `local-path-provisioner`, `cloudnative-pg`, `authentik` | `cluster-vars` | `no` |
+| `production` | `app-jellyfin` | `./kubernetes/apps/jellyfin` | `gateway`, `nfs-csi`, `local-path-provisioner`, `intel-gpu-device-plugin` | `cluster-vars` | `no` |
 | `production` | `app-pihole` | `./kubernetes/apps/pihole` | `gateway` | `cluster-vars` | `no` |
 | `production` | `private-apps` | `./kubernetes/clusters/production/apps` | `private-source` | `cluster-vars` | `sops` |
 | `production` | `private-source` | `./kubernetes/clusters/production/apps/private/source` | (none) | `(none)` | `sops` |
@@ -156,12 +156,12 @@ This document is generated for agentic repo navigation. It records relationships
 | `kubernetes/infra/network/vpn` | `./namespace.yaml`, `./global-config.yaml`, `./secret.yaml`, `./pvc.yaml`, `./deployment.yaml`, `./service.yaml`, `./vpn-dns.yaml`, `./httproute.yaml` |
 | `kubernetes/apps/access-broker` | `namespace.yaml`, `configmap.yaml`, `pvc.yaml`, `deployment.yaml`, `service.yaml`, `httproute.yaml` |
 | `kubernetes/apps/ci-runner` | `namespace.yaml`, `network-policy.yaml`, `dev-probe.yaml`, `onepassword-items.yaml`, `app.yaml` |
-| `kubernetes/apps/cloudflare-tunnels` | `namespace.yaml`, `secret.yaml`, `deployment.yaml`, `podmonitor.yaml` |
+| `kubernetes/apps/cloudflare-tunnels` | `namespace.yaml`, `deployment.yaml`, `podmonitor.yaml` |
 | `kubernetes/apps/dev-runner` | `namespace.yaml`, `rbac.yaml`, `token.yaml` |
 | `kubernetes/apps/external` | `namespace.yaml`, `synology.yaml`, `nexus-registry.yaml` |
 | `kubernetes/apps/foundry-bluegreen-fixture` | `namespace.yaml`, `pvc-blue.yaml`, `pvc-green.yaml`, `deployment-blue.yaml`, `deployment-green.yaml`, `service-blue.yaml`, `service-green.yaml`, `httproute-green-preview.yaml` |
 | `kubernetes/apps/foundryvtt` | `namespace.yaml`, `pvc.yaml`, `deployment.yaml`, `service.yaml`, `httproute.yaml`, `httproute-public.yaml` |
-| `kubernetes/apps/home-assistant/base` | `namespace.yaml`, `pvc.yaml`, `secret.yaml`, `deployment.yaml`, `service.yaml`, `httproute.yaml` |
+| `kubernetes/apps/home-assistant/base` | `namespace.yaml`, `pvc.yaml`, `deployment.yaml`, `service.yaml`, `httproute.yaml` |
 | `kubernetes/apps/home-assistant/branch/app` | `../../base` |
 | `kubernetes/apps/home-assistant/branch` | `app`, `referencegrant.yaml` |
 | `kubernetes/apps/home-assistant` | `base` |
@@ -170,10 +170,10 @@ This document is generated for agentic repo navigation. It records relationships
 | `kubernetes/apps/homepage/branch` | `app`, `referencegrant.yaml` |
 | `kubernetes/apps/homepage/development` | `../base` |
 | `kubernetes/apps/homepage` | `base` |
-| `kubernetes/apps/immich/base` | `namespace.yaml`, `pvc.yaml`, `postgres.yaml`, `app.yaml`, `metrics-service.yaml`, `httproute.yaml`, `secret.yaml` |
+| `kubernetes/apps/immich/base` | `namespace.yaml`, `pvc.yaml`, `postgres.yaml`, `app.yaml`, `metrics-service.yaml`, `httproute.yaml` |
 | `kubernetes/apps/immich/branch` | `../base`, `onepassword-items/configuration.yaml`, `onepassword-items/postgres-user.yaml` |
 | `kubernetes/apps/immich` | `base` |
-| `kubernetes/apps/jellyfin/base` | `./app.yaml`, `./pvc.yaml`, `./httproute.yaml`, `./secret.yaml`, `./sso-bootstrap.yaml` |
+| `kubernetes/apps/jellyfin/base` | `./app.yaml`, `./pvc.yaml`, `./httproute.yaml`, `./sso-bootstrap.yaml` |
 | `kubernetes/apps/jellyfin/branch/app` | `../../base` |
 | `kubernetes/apps/jellyfin/branch` | `app`, `referencegrant.yaml` |
 | `kubernetes/apps/jellyfin` | `base` |
@@ -240,13 +240,8 @@ This lists secret manifest presence only. Secret values are not rendered.
 | Component | Secret | SOPS encrypted | Path |
 | --- | --- | --- | --- |
 | `authentik` | `authentik/authentik-secrets` | `yes` | `kubernetes/infra/authentik/secret.yaml` |
-| `cloudflare-tunnels` | `cloudflare/tunnel-credentials` | `yes` | `kubernetes/apps/cloudflare-tunnels/secret.yaml` |
 | `controllers/cert-manager` | `cert-manager/cloudflare-api-token` | `yes` | `kubernetes/infra/controllers/cert-manager/secret.yaml` |
 | `dev-runner` | `dev-runner/dev-runner-token` | `unknown` | `kubernetes/apps/dev-runner/token.yaml` |
-| `home-assistant` | `home-assistant/home-assistant-secrets` | `yes` | `kubernetes/apps/home-assistant/base/secret.yaml` |
-| `immich` | `immich/immich-postgres-user` | `yes` | `kubernetes/apps/immich/base/secret.yaml` |
-| `immich` | `immich/immich-secrets` | `yes` | `kubernetes/apps/immich/base/secret.yaml` |
-| `jellyfin` | `jellyfin/jellyfin-secrets` | `yes` | `kubernetes/apps/jellyfin/base/secret.yaml` |
 | `monitoring/grafana` | `grafana/grafana-credentials` | `yes` | `kubernetes/infra/monitoring/grafana/secret.yaml` |
 | `monitoring/grafana` | `grafana/grafana-env` | `yes` | `kubernetes/infra/monitoring/grafana/grafana-env.yaml` |
 | `monitoring/pretty-discord-alerts` | `monitoring/grafana-env` | `yes` | `kubernetes/infra/monitoring/pretty-discord-alerts/grafana-env.yaml` |

@@ -81,7 +81,7 @@ spec:
               mountPath: /config/scenes.yaml
               subPath: scenes.yaml
               readOnly: true
-            - name: home-assistant-secrets
+            - name: home-assistant-secrets-yaml
               mountPath: /config/secrets.yaml
               subPath: secrets.yaml
               readOnly: true
@@ -106,9 +106,9 @@ spec:
         - name: home-assistant-config
           configMap:
             name: home-assistant-config
-        - name: home-assistant-secrets
+        - name: home-assistant-secrets-yaml
           secret:
-            secretName: home-assistant-secrets
+            secretName: home-assistant-secrets-onepassword
         - name: home-assistant-packages
           configMap:
             name: home-assistant-packages

@@ -6,7 +6,7 @@
 # HelmRelease post-render patch below), and only that:
 # - no iGPU: no jellyfin-igpu nodeSelector, no gpu.intel.com/i915 request;
 # - no production media: the custom-media NFS share becomes an emptyDir;
-# - no SOPS Secret (development cannot decrypt it): the OAuth client secret is a placeholder;
+# - production's 1Password item is not in development's vault: the OAuth client secret is a placeholder;
 # - names that values.yaml spells out get this branch's suffix.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -22,13 +22,6 @@ labels:
 configurations:
   - kustomizeconfig.yaml
 patches:
-  - patch: |-
-      $patch: delete
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: jellyfin-secrets
-        namespace: jellyfin
   - target:
       kind: Namespace
       name: jellyfin
