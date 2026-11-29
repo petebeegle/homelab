@@ -1,9 +1,10 @@
-"""Production apps moved from SOPS to 1Password read only the 1Password Secret.
+"""Production workloads moved from SOPS to 1Password read only the 1Password Secret.
 
-Issue #490 moves production apps in batches. For each migrated Secret, the
-app reads the operator-generated `<legacy>-onepassword` Secret and the SOPS
-file is gone. An app with no SOPS files left has no `decryption:` in its
-production Flux Kustomization. Add an entry to MIGRATED as each batch lands.
+Issue #490 moves production Secrets in batches. For each migrated Secret, the
+workload reads the operator-generated `<legacy>-onepassword` Secret and the SOPS
+file is gone. A production Flux Kustomization keeps `decryption:` only while its
+path still renders a SOPS-encrypted object. Add an entry to MIGRATED as each
+batch lands.
 """
 
 from __future__ import annotations
@@ -18,20 +19,23 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 INVENTORY = REPO_ROOT / "tools/onepassword/production_items.json"
 PRODUCTION = REPO_ROOT / "kubernetes/clusters/production"
 
-# (app directory under kubernetes/apps, namespace, legacy Secret name)
+# (directory under kubernetes/, namespace, legacy Secret name)
 MIGRATED: list[tuple[str, str, str]] = [
-    ("access-broker", "access-broker", "access-broker-secret"),
-    ("cloudflare-tunnels", "cloudflare", "tunnel-credentials"),
-    ("foundryvtt", "foundryvtt", "foundryvtt-secret"),
-    ("home-assistant", "home-assistant", "home-assistant-secrets"),
-    ("immich", "immich", "immich-postgres-user"),
-    ("immich", "immich", "immich-secrets"),
-    ("jellyfin", "jellyfin", "jellyfin-secrets"),
-    ("pihole", "pihole", "pihole-admin-password"),
-    ("renovate", "renovate", "renovate-secret"),
-    ("valheim", "valheim", "valheim-secret"),
+    ("apps/access-broker", "access-broker", "access-broker-secret"),
+    ("apps/cloudflare-tunnels", "cloudflare", "tunnel-credentials"),
+    ("apps/foundryvtt", "foundryvtt", "foundryvtt-secret"),
+    ("apps/home-assistant", "home-assistant", "home-assistant-secrets"),
+    ("apps/immich", "immich", "immich-postgres-user"),
+    ("apps/immich", "immich", "immich-secrets"),
+    ("apps/jellyfin", "jellyfin", "jellyfin-secrets"),
+    ("apps/pihole", "pihole", "pihole-admin-password"),
+    ("apps/renovate", "renovate", "renovate-secret"),
+    ("apps/valheim", "valheim", "valheim-secret"),
+    ("infra/monitoring/grafana", "grafana", "grafana-credentials"),
+    ("infra/monitoring/grafana", "grafana", "grafana-env"),
+    ("infra/monitoring/pretty-discord-alerts", "monitoring", "grafana-env"),
 ]
-APPS = sorted({app for app, _, _ in MIGRATED})
+DIRS = sorted({directory for directory, _, _ in MIGRATED})
 
 
 def documents(text: str) -> list[str]:
@@ -50,12 +54,36 @@ def inventory_item(namespace: str, legacy: str) -> dict:
     return matches[0]
 
 
-def production_flux_kustomization(app_path: str) -> str:
-    for file in sorted((PRODUCTION / "apps").glob("*.yaml")):
+def production_flux_kustomizations() -> dict[str, tuple[str, str]]:
+    """name -> (spec.path, document) for every production Flux Kustomization built from this repo.
+
+    Kustomizations whose sourceRef is another GitRepository have paths in that repo, not here.
+    """
+    found: dict[str, tuple[str, str]] = {}
+    for file in sorted(PRODUCTION.rglob("*.yaml")):
+        if file.name == "gotk-components.yaml":
+            continue
         for doc in documents(file.read_text(encoding="utf-8")):
-            if re.search(rf"(?m)^  path: {re.escape(app_path)}$", doc):
-                return doc
-    raise AssertionError(f"no production Flux Kustomization has path {app_path}")
+            if re.search(r"(?m)^apiVersion: kustomize\.toolkit\.fluxcd\.io/", doc) and re.search(
+                r"(?m)^kind: Kustomization$", doc
+            ):
+                source = re.search(r"(?ms)^  sourceRef:\n(?:    .*\n)*?    name: (\S+)", doc)
+                if source is None or source.group(1) != "flux-system":
+                    continue
+                name = re.search(r"(?m)^  name: (\S+)", doc).group(1)
+                found[name] = (re.search(r"(?m)^  path: (\S+)", doc).group(1), doc)
+    return found
+
+
+def render(path: str) -> list[str]:
+    result = subprocess.run(["kubectl", "kustomize", path], cwd=REPO_ROOT, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise AssertionError(f"kubectl kustomize {path} failed: {result.stderr}")
+    return documents(result.stdout)
+
+
+def sops_objects(docs: list[str]) -> list[str]:
+    return [re.search(r"(?m)^  name: (\S+)", d).group(1) for d in docs if re.search(r"(?m)^sops:", d)]
 
 
 class LegacyReferenceTest(unittest.TestCase):
@@ -68,10 +96,10 @@ class LegacyReferenceTest(unittest.TestCase):
 
 class MigratedAppsTest(unittest.TestCase):
     def test_migrated_apps_read_only_the_onepassword_secret(self) -> None:
-        for app, namespace, legacy in MIGRATED:
-            with self.subTest(app=app, secret=legacy):
+        for directory, namespace, legacy in MIGRATED:
+            with self.subTest(directory=directory, secret=legacy):
                 item = inventory_item(namespace, legacy)
-                app_dir = REPO_ROOT / "kubernetes/apps" / app
+                app_dir = REPO_ROOT / "kubernetes" / directory
                 # The OnePasswordItem's provenance label names the legacy Secret on purpose.
                 text = "\n".join(
                     line
@@ -81,9 +109,9 @@ class MigratedAppsTest(unittest.TestCase):
                 )
                 self.assertIsNone(
                     legacy_reference(legacy).search(text),
-                    f"{app} still references the SOPS Secret {legacy}",
+                    f"{directory} still references the SOPS Secret {legacy}",
                 )
-                self.assertIn(item["generated_name"], text, f"{app} must read {item['generated_name']}")
+                self.assertIn(item["generated_name"], text, f"{directory} must read {item['generated_name']}")
 
     def test_no_tool_generates_a_migrated_legacy_reference(self) -> None:
         # Tools that write manifests (the Foundry blue/green generator) must use the new name.
@@ -94,8 +122,8 @@ class MigratedAppsTest(unittest.TestCase):
             if f.relative_to(REPO_ROOT / "tools").parts[0] != "onepassword"
             and "tests" not in f.relative_to(REPO_ROOT / "tools").parts
         ]
-        for app, _, legacy in MIGRATED:
-            with self.subTest(app=app):
+        for directory, _, legacy in MIGRATED:
+            with self.subTest(directory=directory, secret=legacy):
                 offenders = [
                     str(f.relative_to(REPO_ROOT))
                     for f in sources
@@ -103,34 +131,27 @@ class MigratedAppsTest(unittest.TestCase):
                 ]
                 self.assertEqual(offenders, [], f"{legacy} is still generated by a tool")
 
-    def test_migrated_apps_render_no_sops_secret(self) -> None:
-        for app in APPS:
-            with self.subTest(app=app):
-                result = subprocess.run(
-                    ["kubectl", "kustomize", f"kubernetes/apps/{app}"],
-                    cwd=REPO_ROOT,
-                    capture_output=True,
-                    text=True,
-                )
-                self.assertEqual(result.returncode, 0, result.stderr)
-                encrypted = [
-                    re.search(r"(?m)^  name: (\S+)", d).group(1)
-                    for d in documents(result.stdout)
-                    if re.search(r"(?m)^sops:", d)
-                ]
-                self.assertEqual(encrypted, [], f"{app} still renders a SOPS-encrypted object")
+    def test_migrated_directories_render_no_sops_secret(self) -> None:
+        for directory in DIRS:
+            with self.subTest(directory=directory):
+                self.assertEqual(sops_objects(render(f"kubernetes/{directory}")), [])
 
-    def test_migrated_apps_do_not_decrypt_in_production(self) -> None:
-        for app in APPS:
-            with self.subTest(app=app):
-                doc = production_flux_kustomization(f"./kubernetes/apps/{app}")
-                self.assertNotRegex(doc, r"(?m)^\s*decryption:", f"app-{app} still decrypts SOPS")
+    def test_production_decrypts_only_where_sops_objects_remain(self) -> None:
+        kustomizations = production_flux_kustomizations()
+        self.assertIn("app-valheim", kustomizations)
+        for name, (path, doc) in sorted(kustomizations.items()):
+            if not re.search(r"(?m)^\s*decryption:", doc):
+                continue
+            with self.subTest(kustomization=name):
+                self.assertNotEqual(
+                    sops_objects(render(path)), [], f"{name} decrypts SOPS but {path} renders no SOPS object"
+                )
 
     def test_the_onepassword_item_stays_in_production(self) -> None:
         items = PRODUCTION / "onepassword-items"
         kustomization = (items / "kustomization.yaml").read_text(encoding="utf-8")
-        for app, namespace, legacy in MIGRATED:
-            with self.subTest(app=app):
+        for directory, namespace, legacy in MIGRATED:
+            with self.subTest(directory=directory, secret=legacy):
                 generated = inventory_item(namespace, legacy)["generated_name"]
                 file = f"{namespace}--{generated}.yaml"
                 self.assertTrue((items / file).is_file(), f"{file} is missing")
