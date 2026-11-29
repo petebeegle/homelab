@@ -16,10 +16,6 @@ spec:
   dependsOn:
     - name: gateway
     - name: nfs-csi
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-age
   postBuild:
     substituteFrom:
       - kind: ConfigMap

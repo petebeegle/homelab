@@ -31,22 +31,22 @@ spec:
             - name: FOUNDRY_ADMIN_KEY
               valueFrom:
                 secretKeyRef:
-                  name: foundryvtt-secret
+                  name: foundryvtt-secret-onepassword
                   key: FOUNDRY_ADMIN_KEY
             - name: FOUNDRY_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: foundryvtt-secret
+                  name: foundryvtt-secret-onepassword
                   key: FOUNDRY_USERNAME
             - name: FOUNDRY_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: foundryvtt-secret
+                  name: foundryvtt-secret-onepassword
                   key: FOUNDRY_PASSWORD
             - name: FOUNDRY_LICENSE_KEY
               valueFrom:
                 secretKeyRef:
-                  name: foundryvtt-secret
+                  name: foundryvtt-secret-onepassword
                   key: FOUNDRY_LICENSE_KEY
           ports:
             - name: web
