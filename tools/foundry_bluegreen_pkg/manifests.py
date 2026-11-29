@@ -38,6 +38,8 @@ spec:
         app: foundryvtt
         foundryvtt.petebeegle.com/color: green
     spec:
+      # Foundry's license is signed for the hostname; keep it stable across rollouts.
+      hostname: foundryvtt
       securityContext:
         runAsUser: 421
         runAsGroup: 421
