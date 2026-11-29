@@ -107,12 +107,12 @@ This document is generated for agentic repo navigation. It records relationships
 | `production` | `app-homepage` | `./kubernetes/apps/homepage` | `gateway`, `metrics-server` | `cluster-vars` | `no` |
 | `production` | `app-immich` | `./kubernetes/apps/immich` | `gateway`, `nfs-csi`, `local-path-provisioner`, `cloudnative-pg`, `authentik` | `cluster-vars` | `sops` |
 | `production` | `app-jellyfin` | `./kubernetes/apps/jellyfin` | `gateway`, `nfs-csi`, `local-path-provisioner`, `intel-gpu-device-plugin` | `cluster-vars` | `sops` |
-| `production` | `app-pihole` | `./kubernetes/apps/pihole` | `gateway` | `cluster-vars` | `sops` |
+| `production` | `app-pihole` | `./kubernetes/apps/pihole` | `gateway` | `cluster-vars` | `no` |
 | `production` | `private-apps` | `./kubernetes/clusters/production/apps` | `private-source` | `cluster-vars` | `sops` |
 | `production` | `private-source` | `./kubernetes/clusters/production/apps/private/source` | (none) | `(none)` | `sops` |
-| `production` | `app-renovate` | `./kubernetes/apps/renovate` | `gateway` | `cluster-vars` | `sops` |
+| `production` | `app-renovate` | `./kubernetes/apps/renovate` | `gateway` | `cluster-vars` | `no` |
 | `production` | `app-synthetics` | `./kubernetes/apps/synthetics` | `gateway`, `grafana`, `authentik`, `vpn`, `app-whoami`, `app-homepage`, `app-jellyfin`, `app-immich`, `app-home-assistant`, `app-pihole`, `app-foundryvtt`, `app-valheim` | `cluster-vars` | `no` |
-| `production` | `app-valheim` | `./kubernetes/apps/valheim` | `gateway`, `nfs-csi` | `cluster-vars` | `sops` |
+| `production` | `app-valheim` | `./kubernetes/apps/valheim` | `gateway`, `nfs-csi` | `cluster-vars` | `no` |
 | `production` | `app-whoami` | `./kubernetes/apps/whoami` | `gateway` | `cluster-vars` | `no` |
 | `development` | `app-dev-runner` | `./kubernetes/apps/dev-runner` | (none) | `(none)` | `no` |
 | `development` | `app-homepage` | `./kubernetes/apps/homepage/development` | `gateway`, `metrics-server` | `cluster-vars` | `no` |
@@ -179,10 +179,10 @@ This document is generated for agentic repo navigation. It records relationships
 | `kubernetes/apps/jellyfin` | `base` |
 | `kubernetes/apps/nexus/branch` | `nexus.yaml` |
 | `kubernetes/apps/onepassword-canary/smoke` | `manifests.yaml` |
-| `kubernetes/apps/pihole` | `app.yaml`, `secret.yaml`, `httproute.yaml` |
-| `kubernetes/apps/renovate` | `app.yaml`, `secret.yaml` |
+| `kubernetes/apps/pihole` | `app.yaml`, `httproute.yaml` |
+| `kubernetes/apps/renovate` | `app.yaml` |
 | `kubernetes/apps/synthetics` | `namespace.yaml`, `cronjob.yaml` |
-| `kubernetes/apps/valheim` | `./app.yaml`, `./secret.yaml` |
+| `kubernetes/apps/valheim` | `./app.yaml` |
 | `kubernetes/apps/whoami/base` | `namespace.yaml`, `whoami.yaml` |
 | `kubernetes/apps/whoami/branch/app` | `../../base` |
 | `kubernetes/apps/whoami/branch` | `app`, `referencegrant.yaml` |
@@ -253,10 +253,7 @@ This lists secret manifest presence only. Secret values are not rendered.
 | `monitoring/grafana` | `grafana/grafana-env` | `yes` | `kubernetes/infra/monitoring/grafana/grafana-env.yaml` |
 | `monitoring/pretty-discord-alerts` | `monitoring/grafana-env` | `yes` | `kubernetes/infra/monitoring/pretty-discord-alerts/grafana-env.yaml` |
 | `network/vpn` | `wireguard/wireguard-env` | `yes` | `kubernetes/infra/network/vpn/secret.yaml` |
-| `pihole` | `pihole/pihole-admin-password` | `yes` | `kubernetes/apps/pihole/secret.yaml` |
-| `renovate` | `renovate/renovate-secret` | `yes` | `kubernetes/apps/renovate/secret.yaml` |
 | `source` | `flux-system/homelab-private-deploy-key` | `yes` | `kubernetes/clusters/production/apps/private/source/secret.yaml` |
-| `valheim` | `valheim/valheim-secret` | `yes` | `kubernetes/apps/valheim/secret.yaml` |
 
 ## Terraform Substrate
 

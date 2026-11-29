@@ -3,4 +3,3 @@ kind: Kustomization
 namespace: valheim
 resources:
   - ./app.yaml
-  - ./secret.yaml
