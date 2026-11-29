@@ -95,3 +95,9 @@ Upgrades: [upgrade-talos](./runbooks/upgrade-talos.md).
 |---------|---------------|
 | Upgrade fails with `server-side apply failed ... webhooks[n].sideEffects: Required value`, then rolls back | The new chart drops a webhook entry whose CA bundle cert-manager's cainjector injects. Cainjector still owns part of the entry, so server-side apply leaves a stub. Set `spec.upgrade.serverSideApply: disabled` on the HelmRelease (see the intel operator) |
 | A cluster apply stops at `terraform_data.bootstrap_script` with `flux CLI is vX but the cluster runs Flux vY` | `terraform/scripts/flux-install.sh` refuses to run `flux bootstrap` with a CLI that differs from the cluster's Flux. Bootstrap would install the CLI's Flux and commit `gotk-components.yaml` straight to `main`. Install the flux CLI version the cluster runs (`kubectl -n flux-system get deploy source-controller -o jsonpath='{.metadata.labels.app\.kubernetes\.io/version}'`) and re-run; upgrade Flux itself through the Renovate `fluxcd` PR |
+
+## Apps
+
+| Symptom | Cause and fix |
+|---------|---------------|
+| Foundry redirects every visitor to `/license` after a restart, and logs `Software license verification failed` | Foundry signs `/data/Config/license.json` for the hostname it runs on. The Deployment pins `hostname: foundryvtt` so a rollout keeps it; if the pod ever ran under another hostname, the license must be signed again. Rename `license.json` to `license.json.bak` in the pod and restart it: the image writes a new one from `FOUNDRY_LICENSE_KEY` and Foundry signs it on start. Entering the key on `/license` works too |

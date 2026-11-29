@@ -275,6 +275,17 @@ resources:
         self.assertIn("        app: foundryvtt", template_labels)
         self.assertIn("        foundryvtt.petebeegle.com/color: blue", template_labels)
 
+    def test_blue_and_green_pods_keep_the_licensed_hostname(self) -> None:
+        # Foundry signs its license for the machine's hostname. A pod's default hostname
+        # is its name, which changes on every rollout, so each restart would land on the
+        # /license page. Both colors pin the same hostname.
+        blue = (REPO_ROOT / "kubernetes/apps/foundryvtt/deployment.yaml").read_text(encoding="utf-8")
+        green = foundry_bluegreen.green_deployment("felddy/foundryvtt:14.368")
+        for name, text in (("blue", blue), ("green", green)):
+            with self.subTest(color=name):
+                pod_spec = text.split("    spec:\n", 1)[1]
+                self.assertRegex(pod_spec, r"(?m)^      hostname: foundryvtt$")
+
 
 if __name__ == "__main__":
     unittest.main()
