@@ -17,10 +17,6 @@ spec:
     - name: gateway
     - name: nfs-csi
     - name: app-cloudflare-tunnels
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-age
   postBuild:
     substituteFrom:
       - kind: ConfigMap

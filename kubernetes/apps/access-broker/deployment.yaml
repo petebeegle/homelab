@@ -37,7 +37,7 @@ spec:
             - configMapRef:
                 name: access-broker-config
             - secretRef:
-                name: access-broker-secret
+                name: access-broker-secret-onepassword
           ports:
             - containerPort: 8080
               name: http
