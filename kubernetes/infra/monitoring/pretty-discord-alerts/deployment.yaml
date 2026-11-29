@@ -25,7 +25,7 @@ spec:
             - name: DISCORD_WEBHOOK_URL
               valueFrom:
                 secretKeyRef:
-                  name: grafana-env
+                  name: grafana-env-onepassword
                   key: DISCORD_WEBHOOK_URL
             - name: LOG_LEVEL
               value: info
