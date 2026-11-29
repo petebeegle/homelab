@@ -61,8 +61,8 @@ This document is generated for agentic repo navigation. It records relationships
 | --- | --- | --- | --- | --- | --- |
 | `production` | `alloy` | `./kubernetes/infra/monitoring/alloy` | `loki`, `mimir` | `cluster-vars` | `no` |
 | `production` | `arc` | `./kubernetes/infra/controllers/arc` | `crds`, `cilium` | `(none)` | `no` |
-| `production` | `authentik` | `./kubernetes/infra/authentik` | `gateway`, `cert-manager` | `cluster-vars` | `sops` |
-| `production` | `cert-manager` | `./kubernetes/infra/controllers/cert-manager` | `crds` | `cluster-vars` | `sops` |
+| `production` | `authentik` | `./kubernetes/infra/authentik` | `gateway`, `cert-manager` | `cluster-vars` | `no` |
+| `production` | `cert-manager` | `./kubernetes/infra/controllers/cert-manager` | `crds` | `cluster-vars` | `no` |
 | `production` | `certs` | `./kubernetes/infra/network/certs` | `cert-manager`, `cilium` | `cluster-vars` | `no` |
 | `production` | `cilium` | `./kubernetes/infra/network/cilium` | `crds` | `cluster-vars` | `no` |
 | `production` | `cloudnative-pg` | `./kubernetes/infra/controllers/cloudnative-pg` | `local-path-provisioner` | `(none)` | `no` |
@@ -82,7 +82,7 @@ This document is generated for agentic repo navigation. It records relationships
 | `production` | `otel-collector` | `./kubernetes/infra/monitoring/otel-collector` | `crds`, `gateway` | `cluster-vars` | `no` |
 | `production` | `vpn` | `./kubernetes/infra/network/vpn` | `cilium`, `nfs-csi`, `gateway`, `authentik` | `cluster-vars` | `sops` |
 | `development` | `cert-manager` | `./kubernetes/infra/controllers/cert-manager-development` | `crds` | `cluster-vars` | `no` |
-| `development` | `certs` | `./kubernetes/infra/network/certs-development` | `cert-manager`, `cilium` | `cluster-vars` | `no` |
+| `development` | `certs` | `./kubernetes/infra/network/certs` | `cert-manager`, `cilium` | `cluster-vars` | `no` |
 | `development` | `cilium` | `./kubernetes/infra/network/cilium` | `crds` | `cluster-vars` | `no` |
 | `development` | `cloudnative-pg` | `./kubernetes/infra/controllers/cloudnative-pg` | `local-path-provisioner` | `(none)` | `no` |
 | `development` | `crds` | `./kubernetes/infra/crds` | (none) | `cluster-vars` | `no` |
@@ -109,7 +109,7 @@ This document is generated for agentic repo navigation. It records relationships
 | `production` | `app-jellyfin` | `./kubernetes/apps/jellyfin` | `gateway`, `nfs-csi`, `local-path-provisioner`, `intel-gpu-device-plugin` | `cluster-vars` | `no` |
 | `production` | `app-pihole` | `./kubernetes/apps/pihole` | `gateway` | `cluster-vars` | `no` |
 | `production` | `private-apps` | `./kubernetes/clusters/production/apps` | `private-source` | `cluster-vars` | `sops` |
-| `production` | `private-source` | `./kubernetes/clusters/production/apps/private/source` | (none) | `(none)` | `sops` |
+| `production` | `private-source` | `./kubernetes/clusters/production/apps/private/source` | (none) | `(none)` | `no` |
 | `production` | `app-renovate` | `./kubernetes/apps/renovate` | `gateway` | `cluster-vars` | `no` |
 | `production` | `app-synthetics` | `./kubernetes/apps/synthetics` | `gateway`, `grafana`, `authentik`, `vpn`, `app-whoami`, `app-homepage`, `app-jellyfin`, `app-immich`, `app-home-assistant`, `app-pihole`, `app-foundryvtt`, `app-valheim` | `cluster-vars` | `no` |
 | `production` | `app-valheim` | `./kubernetes/apps/valheim` | `gateway`, `nfs-csi` | `cluster-vars` | `no` |
@@ -122,9 +122,9 @@ This document is generated for agentic repo navigation. It records relationships
 
 | Component path | Listed resources |
 | --- | --- |
-| `kubernetes/infra/authentik` | `namespace.yaml`, `app.yaml`, `secret.yaml`, `httproute.yaml`, `referencegrant.yaml`, `blueprints` |
+| `kubernetes/infra/authentik` | `namespace.yaml`, `app.yaml`, `httproute.yaml`, `referencegrant.yaml`, `blueprints` |
 | `kubernetes/infra/controllers/arc` | `namespace.yaml`, `app.yaml` |
-| `kubernetes/infra/controllers/cert-manager` | `app.yaml`, `secret.yaml` |
+| `kubernetes/infra/controllers/cert-manager` | `app.yaml` |
 | `kubernetes/infra/controllers/cert-manager-development` | `../cert-manager`, `onepassword-item.yaml` |
 | `kubernetes/infra/controllers/cloudnative-pg` | `namespace.yaml`, `app.yaml` |
 | `kubernetes/infra/controllers/grafana-operator` | `namespace.yaml`, `app.yaml` |
@@ -150,7 +150,6 @@ This document is generated for agentic repo navigation. It records relationships
 | `kubernetes/infra/monitoring/pretty-discord-alerts` | `deployment.yaml`, `service.yaml` |
 | `kubernetes/infra/monitoring/snmp-exporter` | `repositories.yaml`, `deployment.yaml`, `service.yaml`, `servicemonitor.yaml` |
 | `kubernetes/infra/network/certs` | `./issuer.yaml` |
-| `kubernetes/infra/network/certs-development` | `../certs` |
 | `kubernetes/infra/network/cilium` | `app.yaml`, `announcement.yaml`, `ip-pool.yaml` |
 | `kubernetes/infra/network/gateway` | `./namespace.yaml`, `./certificate.yaml`, `./gateway-internal.yaml`, `./gateway-passthrough.yaml`, `./gateway-external.yaml`, `./gateway-external-passthrough.yaml`, `./https-redirect.yaml`, `./referencegrant.yaml` |
 | `kubernetes/infra/network/vpn` | `./namespace.yaml`, `./global-config.yaml`, `./secret.yaml`, `./pvc.yaml`, `./deployment.yaml`, `./service.yaml`, `./vpn-dns.yaml`, `./httproute.yaml` |
@@ -239,11 +238,8 @@ This lists secret manifest presence only. Secret values are not rendered.
 
 | Component | Secret | SOPS encrypted | Path |
 | --- | --- | --- | --- |
-| `authentik` | `authentik/authentik-secrets` | `yes` | `kubernetes/infra/authentik/secret.yaml` |
-| `controllers/cert-manager` | `cert-manager/cloudflare-api-token` | `yes` | `kubernetes/infra/controllers/cert-manager/secret.yaml` |
 | `dev-runner` | `dev-runner/dev-runner-token` | `unknown` | `kubernetes/apps/dev-runner/token.yaml` |
 | `network/vpn` | `wireguard/wireguard-env` | `yes` | `kubernetes/infra/network/vpn/secret.yaml` |
-| `source` | `flux-system/homelab-private-deploy-key` | `yes` | `kubernetes/clusters/production/apps/private/source/secret.yaml` |
 
 ## Terraform Substrate
 
