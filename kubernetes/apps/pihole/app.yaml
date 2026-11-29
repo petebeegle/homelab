@@ -54,7 +54,7 @@ spec:
       mixedService: true
 
     admin:
-      existingSecret: pihole-admin-password
+      existingSecret: pihole-admin-password-onepassword
 
     resources:
       requests:

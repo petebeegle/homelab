@@ -57,4 +57,4 @@ spec:
         }
     envFrom:
       - secretRef:
-          name: renovate-secret
+          name: renovate-secret-onepassword
