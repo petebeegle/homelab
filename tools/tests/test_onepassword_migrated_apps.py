@@ -31,9 +31,13 @@ MIGRATED: list[tuple[str, str, str]] = [
     ("apps/pihole", "pihole", "pihole-admin-password"),
     ("apps/renovate", "renovate", "renovate-secret"),
     ("apps/valheim", "valheim", "valheim-secret"),
+    ("clusters/production/apps/private/source", "flux-system", "homelab-private-deploy-key"),
+    ("infra/authentik", "authentik", "authentik-secrets"),
+    ("infra/controllers/cert-manager-development", "cert-manager", "cloudflare-api-token"),
     ("infra/monitoring/grafana", "grafana", "grafana-credentials"),
     ("infra/monitoring/grafana", "grafana", "grafana-env"),
     ("infra/monitoring/pretty-discord-alerts", "monitoring", "grafana-env"),
+    ("infra/network/certs", "cert-manager", "cloudflare-api-token"),
 ]
 DIRS = sorted({directory for directory, _, _ in MIGRATED})
 

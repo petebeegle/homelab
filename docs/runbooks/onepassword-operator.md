@@ -151,7 +151,7 @@ Once a migration batch (#490) has deleted its legacy Secrets, the full run stops
 ```bash
 python3 tools/onepassword/validate_secret_parity.py \
   --kubeconfig /home/vscode/.kube/homelab-production.config \
-  --secret authentik/authentik-secrets --secret cert-manager/cloudflare-api-token
+  --secret wireguard/wireguard-env
 ```
 
 Do not delete a durable `OnePasswordItem` to retry generation. Its generated Secret is owned by the resource and is deleted with it.

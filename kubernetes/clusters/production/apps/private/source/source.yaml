@@ -10,4 +10,4 @@ spec:
   ref:
     branch: main
   secretRef:
-    name: homelab-private-deploy-key
+    name: homelab-private-deploy-key-onepassword

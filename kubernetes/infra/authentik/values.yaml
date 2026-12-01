@@ -10,7 +10,7 @@ authentik:
 postgresql:
   enabled: true
   auth:
-    existingSecret: authentik-secrets
+    existingSecret: authentik-secrets-onepassword
     secretKeys:
       adminPasswordKey: password
   primary:
@@ -36,7 +36,7 @@ server:
   replicas: 1
   envFrom:
     - secretRef:
-        name: authentik-secrets
+        name: authentik-secrets-onepassword
   resources:
     requests:
       cpu: 250m
@@ -70,7 +70,7 @@ worker:
   replicas: 1
   envFrom:
     - secretRef:
-        name: authentik-secrets
+        name: authentik-secrets-onepassword
   resources:
     requests:
       cpu: 250m
