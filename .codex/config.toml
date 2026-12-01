@@ -22,9 +22,9 @@ matcher = "^Bash$"
 
 [[hooks.PreToolUse.hooks]]
 type = "command"
-command = "bash -lc 'root=$(git rev-parse --show-toplevel) && exec \"$root/.codex/hooks/sops_guard.sh\"'"
+command = "bash -lc 'root=$(git rev-parse --show-toplevel) && exec \"$root/.codex/hooks/secret_guard.sh\"'"
 timeout = 30
-statusMessage = "Checking SOPS safety"
+statusMessage = "Checking for committed Secret values"
 
 [[hooks.PreToolUse.hooks]]
 type = "command"
@@ -37,6 +37,6 @@ matcher = "^(Bash|apply_patch|Edit|MultiEdit|Write)$"
 
 [[hooks.PostToolUse.hooks]]
 type = "command"
-command = "bash -lc 'root=$(git rev-parse --show-toplevel) && exec \"$root/.codex/hooks/sops_guard.sh\"'"
+command = "bash -lc 'root=$(git rev-parse --show-toplevel) && exec \"$root/.codex/hooks/secret_guard.sh\"'"
 timeout = 60
-statusMessage = "Checking secret files"
+statusMessage = "Checking for committed Secret values"

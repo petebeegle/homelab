@@ -217,32 +217,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6.1.0
 
-      - name: Check encrypted secret manifests
-        run: |
-          set -euo pipefail
-          mapfile -t files < <(
-            find kubernetes \
-              \( -path '*/secret.yaml' -o -name 'grafana-env.yaml' \) \
-              -type f |
-              sort
-          )
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "No secret manifests found."
-            exit 0
-          fi
-
-          failed=0
-          for file in "${files[@]}"; do
-            if ! grep -Eq '^sops:' "${file}"; then
-              echo "::error file=${file}::Missing top-level sops block"
-              failed=1
-            fi
-            if ! grep -q 'ENC\[' "${file}"; then
-              echo "::error file=${file}::Missing encrypted ENC[...] values"
-              failed=1
-            fi
-          done
-          exit "${failed}"
+      - name: Check no Secret manifest carries values
+        # Secret values live in 1Password (docs/runbooks/add-secret.md).
+        run: python3 tools/policy/check_secret_manifests.py
 
   agnix:
     name: Agnix

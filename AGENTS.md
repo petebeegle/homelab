@@ -2,7 +2,7 @@
 
 Kubernetes homelab on Proxmox and Talos OS, managed with Flux GitOps.
 
-Stack: Terraform, Talos OS, Kubernetes, Flux, Cilium, Gateway API, SOPS/Age,
+Stack: Terraform, Talos OS, Kubernetes, Flux, Cilium, Gateway API, 1Password,
 Synology NFS, Grafana/Loki/Mimir/Alloy.
 
 ## Start Here
@@ -32,8 +32,9 @@ Synology NFS, Grafana/Loki/Mimir/Alloy.
   app behavior change, validate in the development cluster yourself and state in
   the PR description what you ran and what it showed, or the
   unavailable-infrastructure exception and the substitute checks.
-- Commit only SOPS-encrypted secret manifests. Kubernetes Secret manifests must
-  use repo path names matched by `.sops.yaml`.
+- Never commit a Kubernetes Secret manifest that carries values. Values live in
+  1Password and reach the cluster through a `OnePasswordItem`
+  (`docs/runbooks/add-secret.md`).
 - Use Gateway API with Cilium for ingress. Use `HTTPRoute` or `TLSRoute`, not
   traditional Kubernetes `Ingress`.
 - Use StorageClass `nfs-csi-storage` for persistent app storage unless a binding
@@ -105,7 +106,6 @@ Synology NFS, Grafana/Loki/Mimir/Alloy.
 ```bash
 flux debug kustomization <name> --show-vars
 flux debug helmrelease <name> -n <namespace> --show-values
-sops secret.yaml
 kubectl create job --from=cronjob.batch/renovate renovate-manual-run -n renovate
 python3 tools/architecture/render.py --check
 ```

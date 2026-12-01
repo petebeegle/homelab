@@ -45,8 +45,8 @@
           },
           {
             "type": "command",
-            "command": "bash -c 'jq -r .tool_input.command | grep -qE \"git (commit|push)\" || exit 0; \"$CLAUDE_PROJECT_DIR/.codex/hooks/sops_guard.sh\" || exit 2'",
-            "statusMessage": "Checking for unencrypted secrets"
+            "command": "bash -c 'jq -r .tool_input.command | grep -qE \"git (commit|push)\" || exit 0; \"$CLAUDE_PROJECT_DIR/.codex/hooks/secret_guard.sh\" || exit 2'",
+            "statusMessage": "Checking for committed Secret values"
           }
         ]
       }

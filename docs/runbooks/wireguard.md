@@ -35,8 +35,7 @@ Trusted in-cluster automation, including access-broker, continues to use:
 http://wireguard-http.wireguard.svc.cluster.local:51821
 ```
 
-That ClusterIP path uses the existing wg-easy username and SOPS-encrypted
-password. It does not traverse browser SSO. Do not expose the ClusterIP
+That ClusterIP path uses the existing wg-easy username and password. It does not traverse browser SSO. Do not expose the ClusterIP
 credential through Authentik headers or synthetic-test output.
 
 Authentik protects only the HTTP administration hostname. The WireGuard UDP
@@ -93,10 +92,12 @@ The WireGuard root and API-path tests must pass and the run must emit one
 
 ## Public Endpoint Changes
 
-The public endpoint host is managed as `stringData.WG_HOST` in the
-SOPS-encrypted `kubernetes/infra/network/vpn/secret.yaml`. If the home public IP
-changes, update this value with SOPS, preserving the UDP port `30000`.
-Verify the new address from the home network before committing it.
+The public endpoint host is field `WG_HOST` of the 1Password item
+`k8s--wireguard--wireguard-env` in vault `cluster production`; the pod reads it
+from `wireguard-env-onepassword`. If the home public IP changes, update the
+field, keeping UDP port `30000` in `WG_PORT`. Then request a refresh (see
+[1Password operator](./onepassword-operator.md)) and restart the `wireguard`
+Deployment. Verify the new address from the home network.
 
 wg-easy v15 stores the host used for profile downloads in
 `user_configs_table.host`. The existing `wg-easy-defaults` initContainer reads
