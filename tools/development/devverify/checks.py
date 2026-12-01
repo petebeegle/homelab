@@ -234,13 +234,12 @@ def wait_for_active_pods_ready(
         )
 
     pods = parse_pods(str(getattr(pod_list, "stdout", "")), context=context)
+    # A Succeeded or Failed pod never becomes Ready again; its controller has replaced it.
     non_terminated = [pod for pod in pods if not is_pod_deleting(pod) and pod_phase(pod) not in {"Succeeded", "Failed"}]
     if require_non_terminated and not non_terminated:
         raise VerificationError(f"{context} has no non-terminated pods")
 
-    for pod in pods:
-        if is_pod_deleting(pod) or pod_phase(pod) == "Succeeded":
-            continue
+    for pod in non_terminated:
         name = pod_name(pod)
         namespace_name = pod_namespace_name(pod, default=namespace)
         if namespace_name is None:
