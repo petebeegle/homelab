@@ -5,7 +5,9 @@ Used by dev-smoke's `base` job for PRs that change something development runs
 (tools/development/affected_dev.py decides). It runs on the production runner, so a
 PR that breaks development's networking cannot take the restore down with it.
 
-1. Refuse to start unless every development Flux Kustomization is Ready.
+1. Refuse to start unless every development Kustomization and HelmRelease is Ready, and
+   at once if any Kustomization is suspended: a person suspended it, and step 7 would
+   resume it.
 2. Stamp and suspend the root `flux-system` Kustomization. The root re-applies every
    child's spec, so it would undo step 4 while it runs.
 3. Create GitRepository `base-pr-<N>`: flux-system's repository and deploy key at
@@ -14,18 +16,21 @@ PR that breaks development's networking cannot take the restore down with it.
    Never the PR head: a branch behind main would roll development back. `--sha` is
    that merge commit.
 4. Render the PR's kubernetes/clusters/development/{infra,apps} (data only) and apply
-   every child Kustomization with its sourceRef pointed at `base-pr-<N>`.
+   every child Kustomization with its sourceRef pointed at `base-pr-<N>`, as field manager
+   `kustomize-controller`: the root's own, so its re-apply in step 7 removes whatever the
+   PR added. A child the PR removes is left on main; the root prunes it once the PR merges.
 5. Wait until every Kustomization from the PR has applied that commit and is Ready,
    and every HelmRelease is Ready.
 6. Canaries: the whoami and homepage smoke tests, deployed from main (known-good apps)
    onto the changed platform, through its Gateway, TLS and (whoami) the browser check.
    Development's own whoami and homepage already run the PR's version via step 4.
 7. Always: resume the root, which re-applies main's children; delete Kustomizations
-   only the PR created; delete the source; wait until development is Ready again.
+   only the PR created; delete the source; wait until every child has processed main's
+   spec and is Ready; only then remove the stamp.
 
 Exit 0: passed and restored. 1: the PR failed (development restored). 2: development
-did not recover. The `homelab.dev/suspended-at` stamp lets the stale sweep resume a
-root that a killed job left suspended.
+did not recover. The stamp stays until development is restored, so the stale sweep
+(--recover-stale) retries a restore that a killed or failed job left unfinished.
 """
 
 from __future__ import annotations
@@ -51,6 +56,8 @@ HR_LIST = "helmreleases.helm.toolkit.fluxcd.io"
 CLUSTER = Path("kubernetes/clusters/development")
 STAMP = "homelab.dev/base-smoke"
 STAMP_TIME = "homelab.dev/suspended-at"
+# kustomize-controller's field manager: the one the root applies its children with.
+ROOT_MANAGER = "kustomize-controller"
 SOURCE_REF = "  sourceRef:\n    kind: GitRepository\n    name: flux-system\n"
 BROWSER_CANARIES = ("whoami",)
 
@@ -125,10 +132,15 @@ class Cluster:
 
 
 def ready(item: dict) -> bool:
+    """Ready, and for the spec it has now: a Ready condition from before a change says nothing."""
+    if item.get("status", {}).get("observedGeneration") != item.get("metadata", {}).get("generation"):
+        return False
     return any(c.get("type") == "Ready" and c.get("status") == "True" for c in item.get("status", {}).get("conditions", []))
 
 
 def message(item: dict) -> str:
+    if item.get("status", {}).get("observedGeneration") != item.get("metadata", {}).get("generation"):
+        return f"{item['metadata']['name']}: has not processed its latest spec yet"
     for c in item.get("status", {}).get("conditions", []):
         if c.get("type") == "Ready":
             return f"{item['metadata']['name']}: {c.get('message', '')[:160]}"
@@ -154,7 +166,19 @@ def repoint(rendered: str, source: str) -> str:
     return rendered.replace(SOURCE_REF, SOURCE_REF.replace("name: flux-system", f"name: {source}"))
 
 
-def start(k: Cluster) -> None:
+def suspended(items: Iterable[dict]) -> list[str]:
+    return [i["metadata"]["name"] for i in items if i.get("spec", {}).get("suspend")]
+
+
+def healthy_before(k: Cluster) -> None:
+    held = suspended(k.kustomizations())
+    if held:
+        raise Failure("suspended, so someone is holding development: " + ", ".join(held))
+    k.wait("development before the test", lambda: not_ready(k.kustomizations()) + not_ready(k.helmreleases()))
+
+
+def start(k: Cluster) -> set[str]:
+    """Apply the PR's children; returns the names applied."""
     c = k.c
     k.kubectl("-n", NS, "annotate", "kustomization", "flux-system", f"{STAMP}={c.slug}", f"{STAMP_TIME}={int(time.time())}", "--overwrite")
     k.flux("suspend", "kustomization", "flux-system", "-n", NS)
@@ -168,19 +192,23 @@ def start(k: Cluster) -> None:
                  "ref": {"branch": f"base-smoke/pr-{c.pr}"}},
     }
     k.kubectl("apply", "--server-side", "--field-manager=base-smoke", "--force-conflicts", "-f", "-", input=json.dumps(source))
+    applied: set[str] = set()
     for child in ("infra", "apps"):
         rendered = k.run(["kubectl", "kustomize", str(c.head_dir / CLUSTER / child)]).stdout
-        k.kubectl("apply", "--server-side", "--field-manager=base-smoke", "--force-conflicts", "-f", "-", input=repoint(rendered, c.source))
+        out = k.kubectl("apply", "--server-side", f"--field-manager={ROOT_MANAGER}", "--force-conflicts",
+                        "-o", "name", "-f", "-", input=repoint(rendered, c.source)).stdout
+        applied |= {line.split("/", 1)[1] for line in out.split() if line.startswith(KS + "/")}
+    return applied
 
 
-def settled(k: Cluster) -> None:
+def settled(k: Cluster, applied: set[str]) -> None:
     c = k.c
 
     def problems() -> list[str]:
         found = []
         for item in k.kustomizations():
-            if item["metadata"]["name"] == "flux-system":
-                continue
+            if item["metadata"]["name"] not in applied:
+                continue  # the root, or a child the PR removes (left on main until it merges)
             if source_of(item) != c.source:
                 # Something restored development underneath the test; "all Ready" now means main.
                 raise Failure(f"{item['metadata']['name']} is no longer on {c.source}; development was changed under the test")
@@ -210,14 +238,22 @@ def canaries(k: Cluster, stages: Stages) -> None:
 
 def restore(k: Cluster) -> None:
     c = k.c
-    k.kubectl("-n", NS, "annotate", "kustomization", "flux-system", f"{STAMP}-", f"{STAMP_TIME}-", check=False)
     k.flux("resume", "kustomization", "flux-system", "-n", NS)
     k.flux("reconcile", "kustomization", "flux-system", "-n", NS, "--with-source")
     extras = [i["metadata"]["name"] for i in k.kustomizations() if source_of(i) == c.source]
     if extras:
         k.kubectl("-n", NS, "delete", KS, *extras, "--wait=true", "--timeout=600s")
     k.kubectl("-n", NS, "delete", f"{GITREPO}/{c.source}", "--ignore-not-found=true")
-    k.wait("development restored to main", lambda: not_ready(k.kustomizations()) + not_ready(k.helmreleases()))
+
+    def problems() -> list[str]:
+        items = k.kustomizations()
+        on_pr = [f"{i['metadata']['name']}: still on the PR's revision" for i in items
+                 if source_of(i) == c.source or i.get("status", {}).get("lastAppliedRevision", "").startswith("base-smoke/")]
+        return on_pr + not_ready(items) + not_ready(k.helmreleases())
+
+    k.wait("development restored to main", problems)
+    # Last: the stale sweep finds an unfinished restore by this stamp.
+    k.kubectl("-n", NS, "annotate", "kustomization", "flux-system", f"{STAMP}-", f"{STAMP_TIME}-")
 
 
 def run(config: Config, *, runner: Runner = subprocess.run, sleep=time.sleep, clock=time.monotonic) -> int:
@@ -236,16 +272,16 @@ def run(config: Config, *, runner: Runner = subprocess.run, sleep=time.sleep, cl
 def run_stages(k: Cluster, stages: Stages) -> int:
     try:
         with stages.stage("Development healthy before the test"):
-            k.wait("development before the test", lambda: not_ready(k.kustomizations()))
+            healthy_before(k)
     except Failure as exc:
         print(f"base-smoke: FAILED: development is not healthy before the test, not touching it: {exc}", flush=True)
         return 1
     outcome = 0
     try:
         with stages.stage("Apply the PR to development"):
-            start(k)
+            applied = start(k)
         with stages.stage("PR settled (every Kustomization on the merge commit, Ready)"):
-            settled(k)
+            settled(k, applied)
         canaries(k, stages)
         print("base-smoke: the PR's platform settled and the canaries passed", flush=True)
     except Failure as exc:
@@ -270,9 +306,9 @@ def report(c: Config, stages: Stages, outcome: int) -> str:
 
 def recover_stale(kubeconfig: Path, *, max_age_s: int, runner: Runner = subprocess.run, now: float | None = None,
                   sleep=time.sleep, clock=time.monotonic) -> int:
-    """Restore development if a base smoke test was killed mid-run: the root is suspended and
-    stamped longer ago than `max_age_s`. A root suspended without the stamp was a person's
-    choice and is left alone. Returns 0 when nothing was needed or the restore succeeded."""
+    """Restore development if a base smoke test was killed or its restore failed: the root is
+    stamped longer ago than `max_age_s` (suspended or not: a failed restore may have resumed it).
+    A root suspended without the stamp was a person's choice and is left alone. Returns 0 when nothing was needed or the restore succeeded."""
     probe = Cluster(Config(kubeconfig, 0, "", Path("."), Path(".")), runner, sleep, clock)
     try:
         root = json.loads(probe.kubectl("-n", NS, "get", f"{KS}/flux-system", "-o", "json").stdout)
@@ -281,14 +317,14 @@ def recover_stale(kubeconfig: Path, *, max_age_s: int, runner: Runner = subproce
         return 2
     annotations = root.get("metadata", {}).get("annotations", {}) or {}
     slug, stamped = annotations.get(STAMP, ""), annotations.get(STAMP_TIME, "")
-    if not root.get("spec", {}).get("suspend") or not slug.startswith("pr-") or not stamped.isdigit():
+    if not slug.startswith("pr-") or not stamped.isdigit():
         print("base-smoke: no stale base smoke test to recover", flush=True)
         return 0
     age = (time.time() if now is None else now) - int(stamped)
     if age < max_age_s:
         print(f"base-smoke: {slug} has held development for {int(age)}s; leaving it running", flush=True)
         return 0
-    print(f"base-smoke: {slug} left development suspended {int(age)}s ago; restoring", flush=True)
+    print(f"base-smoke: {slug} took development {int(age)}s ago and did not restore it; restoring", flush=True)
     k = Cluster(Config(kubeconfig, int(slug[3:]), "", Path("."), Path(".")), runner, sleep, clock)
     try:
         restore(k)

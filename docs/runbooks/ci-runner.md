@@ -72,9 +72,10 @@ and so this alerting, is down.
   jobs publish one per run and delete it in an `always()` step. One left behind
   (the runner pod was killed) is harmless; delete it with
   `gh api -X DELETE repos/petebeegle/homelab/git/refs/heads/<branch>`.
-- **A suspended root in development.** `kubectl -n flux-system get kustomization
-  flux-system` shows `SUSPENDED True` and the annotation `homelab.dev/base-smoke`.
-  `dev-cleanup` and every smoke run restore it after an hour; to do it now, run
+- **An unfinished base smoke restore in development.** `kubectl -n flux-system
+  get kustomization flux-system` still has the annotation `homelab.dev/base-smoke`
+  (suspended or not). `dev-cleanup` and every smoke run restore it after an hour;
+  to do it now, run
   `python3 tools/development/base_smoke.py --kubeconfig ~/.kube/homelab-development.config --recover-stale --max-age-seconds 0`.
 
 ## Rotate the development credentials
