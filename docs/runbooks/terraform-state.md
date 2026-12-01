@@ -9,7 +9,6 @@ gateway is deployed is in [SYNOLOGY.md](../../scripts/SYNOLOGY.md) section 6.
 |------|-----|
 | `terraform/development` | `development/terraform.tfstate` |
 | `terraform/production` | `production/terraform.tfstate` |
-| `terraform/external/grafana` | `external/grafana/terraform.tfstate` |
 | `terraform/external/synology` | `external/synology/terraform.tfstate` |
 | `terraform/external/nexus` | `external/nexus/terraform.tfstate` |
 
@@ -44,7 +43,7 @@ Accounts. Agents plan; applies stay with a person.
 
 Each root's `terraform.tfvars` is ignored by git and kept in 1Password as the
 document "Terraform tfvars <root>" (for example "Terraform tfvars
-external/grafana") in the "terraform" vault. In a fresh clone, put them
+external/nexus") in the "terraform" vault. In a fresh clone, put them
 in place without printing them:
 
 ```sh
@@ -75,7 +74,7 @@ tools/terraform/operator_files.sh
 It takes the keys from the environment or from 1Password
 (`tools/terraform/state_keys.sh`) and replaces a file only with a non-empty
 output. `.devcontainer/poststart.sh` runs it at every container start; without
-keys it changes nothing. The Grafana MCP launcher reads `mcp_token` the same way.
+keys it changes nothing.
 
 ## A checkout that used local state
 

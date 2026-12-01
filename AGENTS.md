@@ -73,7 +73,7 @@ Synology NFS, Grafana/Loki/Mimir/Alloy.
 
 - Use Kubernetes API or Kubernetes MCP for resource CRUD, pod logs, events, Flux
   CRDs, HelmRelease status, and Kustomization status.
-- Use Grafana API or Grafana MCP for metrics, logs, dashboards, alert rules, and
+- Use the Grafana API for metrics, logs, dashboards, alert rules, and
   datasource checks.
 - Use CLI commands as a fallback when the API or MCP cannot provide the computed
   debug output.

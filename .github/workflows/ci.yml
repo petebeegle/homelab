@@ -92,7 +92,6 @@ jobs:
           for dir in \
             terraform/production \
             terraform/development \
-            terraform/external/grafana \
             terraform/external/nexus \
             terraform/external/synology
           do

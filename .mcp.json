@@ -15,10 +15,6 @@
         "-y",
         "terraform-mcp-server@latest"
       ]
-    },
-    "grafana": {
-      "command": ".codex/scripts/run_grafana_mcp.sh",
-      "args": []
     }
   },
   "context7": {
@@ -27,6 +23,6 @@
       "-y",
       "@upstash/context7-mcp@latest"
     ],
-    "description": "Live documentation lookup — use with /docs command and documentation-lookup skill (resolve-library-id, query-docs)."
+    "description": "Live documentation lookup \u2014 use with /docs command and documentation-lookup skill (resolve-library-id, query-docs)."
   }
 }

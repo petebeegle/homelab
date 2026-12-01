@@ -52,7 +52,7 @@ class TerraformPlanHookTest(unittest.TestCase):
     def test_targeted_chdir_apply_ignores_unrelated_uninitialized_roots(self) -> None:
         target = self._write_terraform_root("terraform/production")
         (target / ".terraform").mkdir()
-        self._write_terraform_root("terraform/external/grafana")
+        self._write_terraform_root("terraform/external/nexus")
 
         result = self._run_hook("terraform -chdir=terraform/production apply")
 
@@ -65,7 +65,7 @@ class TerraformPlanHookTest(unittest.TestCase):
     def test_targeted_chdir_space_apply_uses_target_root(self) -> None:
         target = self._write_terraform_root("terraform/production")
         (target / ".terraform").mkdir()
-        self._write_terraform_root("terraform/external/grafana")
+        self._write_terraform_root("terraform/external/nexus")
 
         result = self._run_hook("terraform -chdir terraform/production apply")
 

@@ -17,7 +17,7 @@ from homelab_tools.reporting import CheckResult
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CORE_SERVERS = ("kubernetes", "terraform", "grafana", "context7")
+CORE_SERVERS = ("kubernetes", "terraform", "context7")
 
 
 def main() -> int:
