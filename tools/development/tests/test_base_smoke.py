@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 import textwrap
@@ -39,11 +40,13 @@ spec:
 """
 
 
-def ks(name: str, *, ready: bool = True, source: str = "flux-system", revision: str = "main@sha1:aaaa") -> dict:
+def ks(name: str, *, ready: bool = True, source: str = "flux-system", revision: str = "main@sha1:aaaa",
+       suspend: bool = False, generation: int = 2, observed: int | None = None) -> dict:
     return {
-        "metadata": {"name": name},
-        "spec": {"sourceRef": {"kind": "GitRepository", "name": source}},
+        "metadata": {"name": name, "generation": generation},
+        "spec": {"sourceRef": {"kind": "GitRepository", "name": source}, "suspend": suspend},
         "status": {
+            "observedGeneration": generation if observed is None else observed,
             "lastAppliedRevision": revision,
             "conditions": [{"type": "Ready", "status": "True" if ready else "False", "message": "m"}],
         },
@@ -53,7 +56,12 @@ def ks(name: str, *, ready: bool = True, source: str = "flux-system", revision: 
 class FakeCluster:
     """Answers the commands base_smoke runs, and records them."""
 
-    def __init__(self, *, test_ready: bool = True, canary_ok: bool = True, recovers: bool = True) -> None:
+    def __init__(self, *, test_ready: bool = True, canary_ok: bool = True, recovers: bool = True,
+                 children: str = CHILDREN) -> None:
+        self.children = children
+        self.helmreleases: list[dict] = []
+        self.fail: str | None = None
+        self.deleted: set[str] = set()
         self.commands: list[str] = []
         self.inputs: list[str] = []
         self.phase = "before"
@@ -82,16 +90,22 @@ class FakeCluster:
         if input:
             self.inputs.append(input)
         out, rc = "", 0
+        if self.fail and self.fail in line:
+            return SimpleNamespace(returncode=1, stdout="", stderr="injected failure")
         if "get kustomizations.kustomize.toolkit.fluxcd.io" in line:
-            out = json.dumps({"items": self.kustomizations()})
+            out = json.dumps({"items": [i for i in self.kustomizations() if i["metadata"]["name"] not in self.deleted]})
+        elif "delete kustomization.kustomize.toolkit.fluxcd.io" in line:
+            self.deleted.update(args[args.index("kustomization.kustomize.toolkit.fluxcd.io") + 1:])
         elif "get helmreleases.helm.toolkit.fluxcd.io" in line:
-            out = json.dumps({"items": []})
+            out = json.dumps({"items": self.helmreleases})
         elif "get gitrepository.source.toolkit.fluxcd.io/flux-system" in line:
             out = json.dumps({"spec": {"url": "ssh://git@github.com/o/r", "secretRef": {"name": "flux-system"}, "ref": {"branch": "main"}}})
         elif line.startswith("kubectl kustomize"):
-            out = CHILDREN
+            out = self.children
         elif "apply --server-side" in line and input and "kind: Kustomization" in input:
             self.phase = "testing"
+            names = re.findall(r"kind: Kustomization\nmetadata:\n  name: (\S+)", input)
+            out = "".join(f"kustomization.kustomize.toolkit.fluxcd.io/{n}\n" for n in names)
         elif "resume kustomization flux-system" in line:
             self.phase = "restored"
         elif "verify_branch_deploy.py" in line:
@@ -225,6 +239,86 @@ class BaseSmokeTest(unittest.TestCase):
         self.assertEqual(self.run_smoke(cluster), 1)
         self.assertFalse(any("suspend" in c for c in cluster.commands), "must not touch an unhealthy development")
 
+    def test_children_are_applied_as_the_roots_field_manager(self) -> None:
+        # The root re-applies main's children as kustomize-controller. Only when the PR's spec was
+        # applied by that same field manager does that apply remove what the PR added; a separate
+        # manager would keep owning those fields after the restore.
+        cluster = FakeCluster()
+        self.run_smoke(cluster)
+        applies = [c for c in cluster.commands if "apply --server-side" in c]
+        child_apply = applies[1:]
+        self.assertTrue(child_apply)
+        for c in child_apply:
+            self.assertIn("--field-manager=kustomize-controller", c)
+
+    def test_stamp_stays_when_the_root_cannot_be_resumed(self) -> None:
+        # The stale sweep finds a killed or failed restore by the stamp. Removing it first would
+        # leave development suspended with nothing that ever resumes it.
+        cluster = FakeCluster()
+        cluster.fail = "resume kustomization flux-system"
+        self.assertEqual(self.run_smoke(cluster), 2)
+        self.assertFalse(any("homelab.dev/base-smoke-" in c for c in cluster.commands), cluster.commands)
+
+    def test_stamp_is_removed_only_once_development_is_restored(self) -> None:
+        cluster = FakeCluster()
+        self.assertEqual(self.run_smoke(cluster), 0)
+        removed = self.index(cluster, "homelab.dev/base-smoke-")
+        self.assertGreater(removed, self.index(cluster, "delete gitrepository.source.toolkit.fluxcd.io/base-pr-7"))
+        last_poll = max(i for i, c in enumerate(cluster.commands) if "get kustomizations" in c)
+        self.assertGreater(removed, last_poll)
+
+    def test_restore_waits_until_children_have_processed_mains_spec(self) -> None:
+        # Right after the root re-applies main, each child's Ready condition is still the one it
+        # reported for the PR. It only means "restored" once the child has seen the new spec.
+        cluster = FakeCluster()
+        real = cluster.kustomizations
+        cluster.kustomizations = lambda: (  # type: ignore[method-assign]
+            [ks("flux-system"), ks("cilium", generation=3, observed=2), ks("app-whoami")]
+            if cluster.phase == "restored" else real()
+        )
+        self.assertEqual(self.run_smoke(cluster), 2)
+
+    def test_restore_waits_until_no_child_is_on_the_prs_revision(self) -> None:
+        cluster = FakeCluster()
+        real = cluster.kustomizations
+        cluster.kustomizations = lambda: (  # type: ignore[method-assign]
+            [ks("flux-system"), ks("cilium", revision=f"base-smoke/pr-7@sha1:{SHA}"), ks("app-whoami")]
+            if cluster.phase == "restored" else real()
+        )
+        self.assertEqual(self.run_smoke(cluster), 2)
+
+    def test_refuses_to_start_when_development_is_suspended(self) -> None:
+        # A person suspended the root or a child on purpose; the test's restore would resume it.
+        for suspended in ("flux-system", "cilium"):
+            with self.subTest(suspended=suspended):
+                cluster = FakeCluster()
+                cluster.kustomizations = lambda s=suspended: [  # type: ignore[method-assign]
+                    ks("flux-system", suspend=s == "flux-system"), ks("cilium", suspend=s == "cilium")]
+                self.assertEqual(self.run_smoke(cluster), 1)
+                self.assertFalse(any("suspend kustomization" in c or "resume" in c for c in cluster.commands))
+                self.assertFalse(any("get kustomizations" in c for c in cluster.commands[2:]), "fails at once, no wait")
+
+    def test_refuses_to_start_when_a_helmrelease_is_not_ready(self) -> None:
+        # Otherwise a HelmRelease that was already broken is blamed on the PR.
+        cluster = FakeCluster()
+        cluster.helmreleases = [{"metadata": {"name": "jellyfin", "namespace": "jellyfin"},
+                                 "status": {"conditions": [{"type": "Ready", "status": "False", "message": "x"}]}}]
+        self.assertEqual(self.run_smoke(cluster), 1)
+        self.assertFalse(any("suspend kustomization" in c for c in cluster.commands))
+
+    def test_a_pr_that_removes_a_development_kustomization_can_pass(self) -> None:
+        # The removed child is left on main during the test (the root prunes it once the PR
+        # merges), so it is not on the PR's source; that is not development changing underneath.
+        only_cilium = CHILDREN.split("---\n")[0]
+        cluster = FakeCluster(children=only_cilium)
+        real = cluster.kustomizations
+        rev = f"base-pr-7@sha1:{SHA}"
+        cluster.kustomizations = lambda: (  # type: ignore[method-assign]
+            [ks("flux-system"), ks("cilium", source="base-pr-7", revision=rev), ks("app-whoami")]
+            if cluster.phase == "testing" else real()
+        )
+        self.assertEqual(self.run_smoke(cluster), 0, "\n".join(cluster.commands))
+
 
 class RecoverStaleTest(unittest.TestCase):
     """The sweep's safety net: a job killed mid-test leaves the root suspended and stamped."""
@@ -263,6 +357,15 @@ class RecoverStaleTest(unittest.TestCase):
         code = base_smoke.recover_stale(Path("/kc"), max_age_s=0, runner=broken, now=0, sleep=lambda _s: None,
                                         clock=iter(range(0, 100, 5)).__next__)
         self.assertEqual(code, 2)
+
+    def test_restores_a_stamped_root_that_was_resumed_but_not_restored(self) -> None:
+        # The restore resumed the root and then failed (development did not settle in time). The
+        # stamp is still there, so the sweep tries again.
+        cluster = self.cluster_with_root({"homelab.dev/base-smoke": "pr-7", "homelab.dev/suspended-at": "1000"},
+                                         suspended=False)
+        self.assertEqual(self.recover(cluster, now=1000 + 3601), 0)
+        self.assertTrue(any("delete gitrepository.source.toolkit.fluxcd.io/base-pr-7" in c for c in cluster.commands))
+        self.assertTrue(any("homelab.dev/base-smoke-" in c for c in cluster.commands))
 
     def test_leaves_a_running_test_alone(self) -> None:
         cluster = self.cluster_with_root({"homelab.dev/base-smoke": "pr-7", "homelab.dev/suspended-at": "1000"})

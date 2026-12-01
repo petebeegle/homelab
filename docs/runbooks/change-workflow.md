@@ -64,11 +64,18 @@ picked up automatically.
   production-only path does not). `tools/development/base_smoke.py` then:
   1. merges the PR onto `main` again, as it is when the job gets the runner, on
      the temporary branch `base-smoke/pr-<N>`;
-  2. suspends development's root Kustomization and points every child at that
-     branch;
-  3. waits for every Kustomization and HelmRelease to be Ready;
-  4. runs the whoami and homepage smoke tests (from `main`) on top as canaries;
-  5. always restores `main` and deletes the branch.
+  2. refuses to start if development is not healthy or anything in it is
+     suspended (someone is holding it);
+  3. suspends development's root Kustomization and points every child at that
+     branch, applying as the root's own field manager so the restore removes
+     whatever the PR added;
+  4. waits for every Kustomization and HelmRelease to be Ready;
+  5. runs the whoami and homepage smoke tests (from `main`) on top as canaries;
+  6. always restores `main` and deletes the branch.
+
+  A PR that removes a development Kustomization leaves it on `main` during the
+  test: the root prunes it only when the PR merges, so that removal itself is
+  not exercised.
 
   Each job builds its merge itself, through the `.github/actions/pr-merge`
   action: it points the temporary branch at current `main`, then has GitHub
@@ -78,8 +85,9 @@ picked up automatically.
 
   A PR that changes development's Flux bootstrap (`flux-system/`),
   `cluster-vars.yaml` or entrypoint is refused, and so is one that conflicts with
-  `main` (rebase it). If a killed job leaves the root suspended,
-  `dev-cleanup` and every smoke run restore it after an hour
+  `main` (rebase it). The root keeps the `homelab.dev/base-smoke` stamp until
+  development is back on `main` and Ready. If a killed job or a failed restore
+  leaves it there, `dev-cleanup` and every smoke run restore it after an hour
   (`base_smoke.py --recover-stale`).
 
 For everything else it reports "not smoke-tested: <reason>" and passes. The
