@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1002,6 +1003,59 @@ class VerifyBranchDeployTest(unittest.TestCase):
             browser=browser,
             ci=ci,
         )
+
+
+class TerraformInputsTest(unittest.TestCase):
+    """A local run needs development's tfvars and the S3 state keys before Terraform can plan.
+
+    Without them the run used to fail late: `init` with an S3 credentials error, or `plan`
+    with "No value for required variable", after pushing and starting work.
+    """
+
+    KEYS = {"AWS_ACCESS_KEY_ID": "id", "AWS_SECRET_ACCESS_KEY": "secret"}
+
+    def root_with_tfvars(self, tmp: str) -> Path:
+        root = Path(tmp)
+        (root / "terraform" / "development").mkdir(parents=True)
+        (root / "terraform" / "development" / "terraform.tfvars").write_text("x = 1\n")
+        return root
+
+    def config(self, *, ci: bool = False) -> verify.AppConfig:
+        return VerifyBranchDeployTest._config(VerifyBranchDeployTest(), ci=ci)
+
+    def test_ready_inputs_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            verify.check_terraform_inputs(self.config(), repo_root=self.root_with_tfvars(tmp), environ=self.KEYS)
+
+    def test_missing_tfvars_names_the_fetch_command(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(verify.VerificationError) as ctx:
+                verify.check_terraform_inputs(self.config(), repo_root=Path(tmp), environ=self.KEYS)
+        self.assertIn("terraform/development/terraform.tfvars", str(ctx.exception))
+        self.assertIn("tools/terraform/fetch_tfvars.sh development", str(ctx.exception))
+
+    def test_missing_keys_name_the_loader(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(verify.VerificationError) as ctx:
+                verify.check_terraform_inputs(
+                    self.config(), repo_root=self.root_with_tfvars(tmp), environ={"AWS_ACCESS_KEY_ID": "id"}
+                )
+        self.assertIn("AWS_SECRET_ACCESS_KEY", str(ctx.exception))
+        self.assertIn("load_state_keys", str(ctx.exception))
+
+    def test_ci_runs_skip_terraform_so_need_neither(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            verify.check_terraform_inputs(self.config(ci=True), repo_root=Path(tmp), environ={})
+
+    def test_main_stops_before_any_work_when_inputs_are_missing(self) -> None:
+        stderr = io.StringIO()
+        with mock.patch.dict("os.environ", {}, clear=True), mock.patch.object(
+            verify.cli, "run_acceptance"
+        ) as run_acceptance, contextlib.redirect_stderr(stderr):
+            code = verify.main(["--app", "whoami", "--branch", "codex/x", "--slug", "x"])
+        self.assertEqual(code, 1)
+        run_acceptance.assert_not_called()
+        self.assertIn("load_state_keys", stderr.getvalue())
 
 
 if __name__ == "__main__":
