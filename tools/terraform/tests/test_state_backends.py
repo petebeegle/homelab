@@ -32,7 +32,7 @@ class StateBackendTest(unittest.TestCase):
         # A new root must get a backend, and this list, in the same change.
         self.assertEqual(
             [str(root.relative_to(TERRAFORM)) for root in roots()],
-            ["development", "external/grafana", "external/nexus", "external/synology", "production"],
+            ["development", "external/nexus", "external/synology", "production"],
         )
 
     def test_every_root_keeps_state_in_the_nas_bucket_with_a_lock(self) -> None:

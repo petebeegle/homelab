@@ -9,10 +9,6 @@ args = ["-y", "kubernetes-mcp-server@latest"]
 command = "npx"
 args = ["-y", "terraform-mcp-server@latest"]
 
-[mcp_servers.grafana]
-command = ".codex/scripts/run_grafana_mcp.sh"
-args = []
-
 [mcp_servers.context7]
 command = "npx"
 args = ["-y", "@upstash/context7-mcp@latest"]

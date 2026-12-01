@@ -8,7 +8,7 @@
 # overwritten. Needs a signed-in `op`.
 set -euo pipefail
 
-ROOTS=(development external/grafana external/nexus external/synology production)
+ROOTS=(development external/nexus external/synology production)
 VAULT="terraform"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 

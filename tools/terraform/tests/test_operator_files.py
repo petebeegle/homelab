@@ -12,7 +12,6 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 FILES = [
     "tools/terraform/operator_files.sh",
     "tools/terraform/state_keys.sh",
-    ".codex/scripts/run_grafana_mcp.sh",
 ]
 
 # Plays `terraform -chdir=<dir> output -raw <name>`: prints $FAKE_OUT_<root>_<name> when set,
@@ -36,11 +35,6 @@ case "$2" in
 esac
 """
 
-FAKE_UVX = r"""#!/usr/bin/env bash
-echo "uvx $* token=$GRAFANA_SERVICE_ACCOUNT_TOKEN" >> "$FAKE_LOG"
-"""
-
-
 class Harness(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
@@ -50,13 +44,13 @@ class Harness(unittest.TestCase):
             target = self.repo / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO_ROOT / relative, target)
-        for root in ("development", "production", "external/grafana"):
+        for root in ("development", "production"):
             (self.repo / "terraform" / root).mkdir(parents=True, exist_ok=True)
         self.home = self.tmp / "home"
         self.home.mkdir()
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
-        for name, body in (("terraform", FAKE_TERRAFORM), ("op", FAKE_OP), ("uvx", FAKE_UVX)):
+        for name, body in (("terraform", FAKE_TERRAFORM), ("op", FAKE_OP)):
             (bin_dir / name).write_text(body, encoding="utf-8")
             (bin_dir / name).chmod(0o755)
         self.log = self.tmp / "log"
@@ -141,28 +135,6 @@ class OperatorFilesTest(Harness):
         self.assertIn("S3 state keys", result.stderr)
         self.assertFalse((self.home / ".kube").exists())
         self.assertNotIn("terraform ", self.log.read_text())
-
-
-class GrafanaMcpLauncherTest(Harness):
-    SCRIPT = ".codex/scripts/run_grafana_mcp.sh"
-
-    def test_reads_the_token_through_the_s3_backend(self) -> None:
-        result = self.run_script(self.SCRIPT, FAKE_OUT_grafana_mcp_token="glsa_fake")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        log = self.log.read_text()
-        self.assertIn("terraform grafana output -raw mcp_token keys=set", log)
-        self.assertIn("uvx mcp-grafana token=glsa_fake", log)
-
-    def test_a_token_in_the_environment_skips_terraform(self) -> None:
-        result = self.run_script(self.SCRIPT, GRAFANA_SERVICE_ACCOUNT_TOKEN="given")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("terraform ", self.log.read_text())
-        self.assertIn("token=given", self.log.read_text())
-
-    def test_an_empty_token_is_an_error(self) -> None:
-        result = self.run_script(self.SCRIPT, FAKE_OUT_grafana_mcp_token="")
-        self.assertEqual(result.returncode, 1)
-        self.assertNotIn("uvx", self.log.read_text())
 
 
 class PoststartTest(unittest.TestCase):

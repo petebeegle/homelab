@@ -39,15 +39,6 @@ The following external dependencies also include terraform modules for easier co
 #### Nexus
 To set-up Nexus, follow the guide [here](./scripts/NEXUS.md).
 
-#### Grafana
-Provision a scoped service account for tooling (MCP, scripts, etc.):
-```sh
-cd terraform/external/grafana
-terraform init
-terraform apply
-```
-This creates an `agent-service-account` Viewer service account in Grafana and outputs a token. `.codex/scripts/run_grafana_mcp.sh` reads it from that root's state in the S3 bucket when the Grafana MCP server starts ([Terraform state](./docs/runbooks/terraform-state.md)).
-
 ### 3. Create the cluster
 Create and bootstrap production via terraform!
 ```sh
@@ -89,7 +80,7 @@ kp get nodes   # production cluster
 fd get kustomizations   # flux against development; fp for production
 ```
 
-Agent tooling runs inside the devcontainer. MCP servers are configured in `.mcp.json` (general clients) and `.codex/config.toml` (Codex). The Grafana token is injected at container start from the `terraform/external/grafana` output; none is committed.
+Agent tooling runs inside the devcontainer. MCP servers are configured in `.mcp.json` (general clients) and `.codex/config.toml` (Codex). No MCP credentials are committed.
 
 ## More
 

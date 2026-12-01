@@ -53,8 +53,8 @@ before touching production.
 7. **Data.** PVCs reattach on their own: the NFS folder name comes from the
    namespace and claim name, so a claim recreated by Flux finds its old folder.
    Check one app's data before trusting the rest.
-8. **External.** `terraform apply` in `terraform/external/grafana` and
-   `terraform/external/nexus` if those services were rebuilt too. A fresh
+8. **External.** `terraform apply` in `terraform/external/nexus` if Nexus was
+   rebuilt too. A fresh
    Nexus needs its `docker` password to match the nodes' (`docker_password` in
    the production tfvars); see [NEXUS.md](../../scripts/NEXUS.md).
 9. **Check the user path.** The production smoke and the public heartbeat
@@ -69,6 +69,7 @@ signed-in `op`:
 - Every root ran `init` against the bucket, then `plan`:
   - `external/synology` and `external/nexus`: no changes;
   - `development` and `production`: changes pending since their May applies;
-  - `external/grafana`: its stored credentials are rejected (401).
+  - `external/grafana`: its stored credentials are rejected (401). That root
+    was removed on 2026-12-01 with the Grafana MCP server it served.
 
 Re-run it after changing how state or inputs are kept.

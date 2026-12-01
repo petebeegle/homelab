@@ -86,11 +86,11 @@ class FetchTfvarsTest(unittest.TestCase):
         self.assertTrue(self.tfvars("development").exists())
 
     def test_a_missing_document_fails_and_leaves_no_file(self) -> None:
-        result = self.run_script("external/grafana", "external/nexus", missing="Terraform tfvars external/grafana")
+        result = self.run_script("external/nexus", "external/synology", missing="Terraform tfvars external/nexus")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("external/grafana", result.stderr)
-        self.assertFalse(self.tfvars("external/grafana").exists())
-        self.assertTrue(self.tfvars("external/nexus").exists(), "the other roots are still fetched")
+        self.assertIn("external/nexus", result.stderr)
+        self.assertFalse(self.tfvars("external/nexus").exists())
+        self.assertTrue(self.tfvars("external/synology").exists(), "the other roots are still fetched")
 
     def test_an_unknown_root_is_refused_before_anything_is_fetched(self) -> None:
         result = self.run_script("production", "unifi")
