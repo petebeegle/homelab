@@ -46,7 +46,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[].filename' \
+          gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)' \
             | python3 tools/development/classify_pr.py > classification.json
           cat classification.json
           {
@@ -58,7 +58,8 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       # Not an app-only PR: does it change anything the development cluster runs? Judge the PR
       # as it would land, merged onto current main (a stale head would show main's newer changes
-      # as the PR's). The base job builds its own merge again when it gets the runner.
+      # as the PR's), against the main that merge was built on, which may be newer than the
+      # checkout above. The base job builds its own merge again when it gets the runner.
       - name: Merge the PR onto current main
         id: merge
         if: steps.classify.outputs.tested != 'true'
@@ -83,18 +84,19 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           MERGEABLE: ${{ steps.merge.outputs.mergeable }}
           MERGE_REASON: ${{ steps.merge.outputs.reason }}
+          MERGE_MAIN: ${{ steps.merge.outputs.main }}
         run: |
           set -euo pipefail
+          # Not mergeable (a conflict) means it cannot be tested, so it must not pass as untested.
           if [ "$MERGEABLE" != true ]; then
-            { echo "base=false"; echo "reason=${MERGE_REASON}"; } >> "$GITHUB_OUTPUT"
+            { echo "base=fail"; echo "reason=${MERGE_REASON}"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$(git -C pr rev-parse HEAD^1)" != "$(git rev-parse HEAD)" ]; then
-            { echo "base=false"; echo "reason=the merge is not a merge onto current main (main moved while classify ran); re-run it"; } >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[].filename' \
-            | python3 tools/development/affected_dev.py --base . --head pr > affected.json
+          [ "$(git -C pr rev-parse HEAD^1)" = "$MERGE_MAIN" ] || { echo "::error::the merge is not onto ${MERGE_MAIN}"; exit 1; }
+          # main itself, as data: tools still run from the checkout above.
+          git -C pr worktree add --quiet --detach "$PWD/main-at-merge" HEAD^1
+          gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)' \
+            | python3 tools/development/affected_dev.py --base main-at-merge --head pr > affected.json
           cat affected.json
           affected=$(jq -r '.affected | join(",")' affected.json)
           blocked=$(jq -r '.blocked // ""' affected.json | tr -d '\r\n')
@@ -305,6 +307,10 @@ jobs:
           set -euo pipefail
           if [ "$CLASSIFY_RESULT" != success ]; then
             echo "classification ${CLASSIFY_RESULT}" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ "$BASE" = fail ]; then
+            echo "cannot be smoke-tested: ${BASE_REASON}" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           if [ "$BASE" = true ]; then

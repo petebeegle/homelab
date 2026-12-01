@@ -127,6 +127,16 @@ class AffectedDevTest(unittest.TestCase):
             self.assertIsNotNone(result.blocked, path)
             self.assertIn(path, result.blocked)
 
+    def test_the_dev_runners_own_access_is_refused(self) -> None:
+        # The base test runs as the dev runner. Applying a PR that changes its RBAC or token
+        # could lock out the account that has to restore development.
+        write(self.head, "kubernetes/clusters/development/infra/kustomization.yaml", kustomization("cilium.yaml", "app.yaml", "runner.yaml"))
+        write(self.head, "kubernetes/clusters/development/infra/runner.yaml", FLUX_KS.format(name="app-dev-runner", path="kubernetes/infra/prod-only"))
+        result = self.result(["kubernetes/clusters/development/infra/runner.yaml"])
+        self.assertIsNotNone(result.blocked)
+        self.assertIn("app-dev-runner", result.blocked)
+        self.assertEqual(result.affected, ["app-dev-runner"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -84,8 +84,10 @@ picked up automatically.
   `main` moves, and a stale one made queued runs fail or skip their test.
 
   A PR that changes development's Flux bootstrap (`flux-system/`),
-  `cluster-vars.yaml` or entrypoint is refused, and so is one that conflicts with
-  `main` (rebase it). The root keeps the `homelab.dev/base-smoke` stamp until
+  `cluster-vars.yaml`, entrypoint or the dev runner's own access
+  (`app-dev-runner`) is refused: validate it by hand. One that conflicts with
+  `main` fails `dev-smoke` until it is rebased. A renamed file counts at both its
+  old and new path. The root keeps the `homelab.dev/base-smoke` stamp until
   development is back on `main` and Ready. If a killed job or a failed restore
   leaves it there, `dev-cleanup` and every smoke run restore it after an hour
   (`base_smoke.py --recover-stale`).
