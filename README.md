@@ -14,7 +14,7 @@ managed with Terraform and Flux. Everything is changed through pull requests.
 3. NFS for storing our ISO's (`nfs` in proxmox)
 4. A Github Personal Access Token (PAT) for authenticating with fluxcd
     - Should be able to read/write the repository
-5. An [age](https://github.com/FiloSottile/age) key at `~/.config/sops/age/keys.agekey`, needed only to rebuild production while the private repo still uses SOPS. Secrets in this repo come from 1Password (see [Add Secret](./docs/runbooks/add-secret.md))
+5. An [age](https://github.com/FiloSottile/age) key at `~/.config/sops/age/keys.agekey`, needed to rebuild production while it still holds a SOPS key (#490). Secrets in this repo come from 1Password (see [Add Secret](./docs/runbooks/add-secret.md))
 
 ## Quickstart
 ### 1. Configure terraform

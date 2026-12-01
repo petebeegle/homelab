@@ -59,7 +59,7 @@ S3 bucket on the NAS ([Terraform state](./runbooks/terraform-state.md)).
 |-------|------------|-------------|
 | Networking | Cilium, Gateway API, cert-manager, WireGuard VPN | Cilium, Gateway API, cert-manager |
 | Storage | NFS CSI to the NAS, local-path, CloudNativePG | Same three |
-| Secrets | 1Password operator (SOPS only for the private repo) | 1Password operator |
+| Secrets | 1Password operator | 1Password operator |
 | Identity | Authentik | None |
 | Monitoring | Alloy, Mimir, Loki, Grafana, Discord alerts, synthetic smoke tests, and the `public-heartbeat` workflow from outside | None. The `dev-heartbeat` workflow stands in |
 | Apps | homepage, pihole, whoami, jellyfin, immich, home-assistant, foundryvtt, valheim, access-broker, cloudflare-tunnels, renovate, synthetics, external routes | whoami, homepage, and the `dev-runner` account the CI runner acts as |
@@ -242,9 +242,8 @@ Development uses `192.168.30.224/28` and `192.168.40.224/28` for its pools.
 Each has an issue with the plan:
 
 - The NAS, which holds Terraform state and app data, is not backed up (#555).
-- Production still holds the SOPS key and bootstraps in `dual` mode, because the
-  private repo's manifests are still SOPS-encrypted (#490). Every Secret in this
-  repo comes from 1Password.
+- Production still holds the SOPS key and bootstraps in `dual` mode (#490
+  part B).
 - The production smoke job has no outside watcher and skips some apps and the
   public path (#492).
 - `dev-smoke` is informational, not yet required (#477). Renovate auto-merge
