@@ -98,7 +98,7 @@ class DevSmokeWorkflowTest(unittest.TestCase):
     def test_classify_finds_affected_development_kustomizations(self) -> None:
         classify = jobs(read())["classify"]
         self.assertIn("base: ${{ steps.affected.outputs.base }}", classify)
-        self.assertIn("python3 tools/development/affected_dev.py --base . --head pr", classify)
+        self.assertIn("python3 tools/development/affected_dev.py --base main-at-merge --head pr", classify)
 
     def test_base_job_applies_the_pr_to_development_and_always_restores(self) -> None:
         base = jobs(read())["base"]
@@ -123,10 +123,29 @@ class DevSmokeWorkflowTest(unittest.TestCase):
         # main three merges old), so every job builds its own merge onto current main.
         self.assertNotIn("refs/pull/", read())
 
-    def test_classify_renders_a_merge_onto_the_main_it_checked_out(self) -> None:
+    def test_classify_compares_the_merge_with_the_main_it_was_built_on(self) -> None:
+        # main can move between the checkout and the merge. Comparing against the merge's own
+        # parent removes that race; it used to end in a green "not smoke-tested".
         classify = jobs(read())["classify"]
-        self.assertIn('git -C pr rev-parse HEAD^1', classify)
-        self.assertIn("is not a merge onto current main", classify)
+        self.assertIn('git -C pr worktree add --quiet --detach "$PWD/main-at-merge" HEAD^1', classify)
+        self.assertIn('[ "$(git -C pr rev-parse HEAD^1)" = "$MERGE_MAIN" ]', classify)
+        self.assertIn("MERGE_MAIN: ${{ steps.merge.outputs.main }}", classify)
+        self.assertIn("affected_dev.py --base main-at-merge --head pr", classify)
+        self.assertNotIn("is not a merge onto current main", classify)
+
+    def test_a_pr_that_cannot_be_merged_onto_main_fails(self) -> None:
+        classify = jobs(read())["classify"]
+        self.assertIn('echo "base=fail"; echo "reason=${MERGE_REASON}"', classify)
+        result = self.report(BASE="fail", BASE_REASON="the PR conflicts with main; rebase it")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("rebase it", result.stdout)
+
+    def test_changed_files_include_the_old_path_of_a_rename(self) -> None:
+        # A file moved out of a development path changes development too.
+        calls = re.findall(r"gh api --paginate .*/files\" --jq '([^']*)'", read())
+        self.assertEqual(len(calls), 2, calls)
+        for jq in calls:
+            self.assertEqual(jq, ".[] | .filename, (.previous_filename // empty)")
 
     def test_classify_merges_only_for_untested_prs_and_always_deletes_its_branch(self) -> None:
         classify = jobs(read())["classify"]

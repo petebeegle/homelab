@@ -11,6 +11,8 @@ production-only path is not. PR content is only rendered as data, never executed
 Changes to Flux's own components, the cluster-vars ConfigMap or the cluster
 entrypoint are refused (`blocked`): the base smoke test applies child
 Kustomizations only, and upgrading then downgrading Flux mid-test is its own risk.
+So is a change to the dev runner's own Kustomization: the test runs with that
+runner's access, and a PR that changed it could lock out the restore.
 
 Usage: affected_dev.py --base <main checkout> --head <PR checkout>  (changed paths on stdin)
 Prints {"affected": [...], "blocked": str|null}.
@@ -31,6 +33,8 @@ CLUSTER = "kubernetes/clusters/development"
 CHILD_DIRS = ("infra", "apps")
 BLOCKED_PREFIXES = (f"{CLUSTER}/flux-system/",)
 BLOCKED_FILES = (f"{CLUSTER}/cluster-vars.yaml", f"{CLUSTER}/kustomization.yaml")
+# The runner's RBAC and token; the base smoke test and its restore run with them.
+RUNNER_KS = "app-dev-runner"
 FLUX_KS = re.compile(r"(?m)^apiVersion: kustomize\.toolkit\.fluxcd\.io/v1\S*\nkind: Kustomization$")
 
 
@@ -88,6 +92,8 @@ def affected(base: Path, head: Path, changed_files: Sequence[str]) -> Result:
         (base_doc, base_path), (head_doc, head_path) = base_ks[name], head_ks[name]
         if base_doc != head_doc or render(base / base_path) != render(head / head_path):
             names.append(name)
+    if RUNNER_KS in names:
+        return Result(affected=names, blocked=f"changes the dev runner's own access ({RUNNER_KS}); validate by hand")
     return Result(affected=names, blocked=None)
 
 
