@@ -102,6 +102,11 @@ MIXED_PODS = json.dumps(
                 "status": {"phase": "Succeeded", "conditions": [{"type": "Ready", "status": "False"}]},
             },
             {
+                # Evicted, or a Job's failed attempt: its controller has replaced it.
+                "metadata": {"name": "failed", "namespace": "whoami-example-change"},
+                "status": {"phase": "Failed", "reason": "Evicted", "conditions": [{"type": "Ready", "status": "False"}]},
+            },
+            {
                 "metadata": {
                     "name": "deleting",
                     "namespace": "whoami-example-change",
@@ -441,7 +446,7 @@ class VerifyBranchDeployTest(unittest.TestCase):
         self.assertEqual(commands[0], "kubectl --kubeconfig /tmp/kubeconfig -n whoami-example-change get pods -o json")
         self.assertTrue(any("wait pod/whoami-example-change-7d9c4 --for=condition=Ready" in command for command in commands))
 
-    def test_pod_readiness_ignores_completed_and_deleting_pods(self) -> None:
+    def test_pod_readiness_ignores_completed_failed_and_deleting_pods(self) -> None:
         runner = FakeRunner(pods_json=MIXED_PODS)
         config = self._config()
 
@@ -456,6 +461,7 @@ class VerifyBranchDeployTest(unittest.TestCase):
         commands = [" ".join(command) for command in runner.commands]
         self.assertTrue(any("wait pod/active --for=condition=Ready" in command for command in commands))
         self.assertFalse(any("wait pod/complete" in command for command in commands))
+        self.assertFalse(any("wait pod/failed" in command for command in commands), "a Failed pod never becomes Ready")
         self.assertFalse(any("wait pod/deleting" in command for command in commands))
 
     def test_branch_app_pods_require_at_least_one_non_terminated_pod(self) -> None:
