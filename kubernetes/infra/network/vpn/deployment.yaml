@@ -30,7 +30,7 @@ spec:
             - name: WG_EASY_HOST
               valueFrom:
                 secretKeyRef:
-                  name: wireguard-env
+                  name: wireguard-env-onepassword
                   key: WG_HOST
             - name: WG_EASY_DEFAULT_ALLOWED_IPS
               valueFrom:
@@ -70,12 +70,12 @@ spec:
             - name: WG_HOST
               valueFrom:
                 secretKeyRef:
-                  name: wireguard-env
+                  name: wireguard-env-onepassword
                   key: WG_HOST
             - name: WG_PORT
               valueFrom:
                 secretKeyRef:
-                  name: wireguard-env
+                  name: wireguard-env-onepassword
                   key: WG_PORT
             - name: INIT_ENABLED
               value: "true"

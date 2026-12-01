@@ -18,10 +18,6 @@ spec:
     - name: nfs-csi
     - name: gateway
     - name: authentik
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-age
   postBuild:
     substituteFrom:
       - kind: ConfigMap

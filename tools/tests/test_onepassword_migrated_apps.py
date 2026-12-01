@@ -38,6 +38,7 @@ MIGRATED: list[tuple[str, str, str]] = [
     ("infra/monitoring/grafana", "grafana", "grafana-env"),
     ("infra/monitoring/pretty-discord-alerts", "monitoring", "grafana-env"),
     ("infra/network/certs", "cert-manager", "cloudflare-api-token"),
+    ("infra/network/vpn", "wireguard", "wireguard-env"),
 ]
 DIRS = sorted({directory for directory, _, _ in MIGRATED})
 
