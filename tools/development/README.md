@@ -20,6 +20,11 @@ the command:
 python3 tools/development/verify_branch_deploy.py --app whoami --branch codex/example-change --slug example-change --push
 ```
 
+A local run plans `terraform/development` first, so it needs that root's ignored
+`terraform.tfvars` (copy it into a worktree, or `tools/terraform/fetch_tfvars.sh development`)
+and the S3 state keys (`. tools/terraform/state_keys.sh && load_state_keys`). It checks both
+before doing anything and names whichever is missing.
+
 The profile schema supports:
 
 - `checks.kustomizations`: Flux `Kustomization` names in `flux-system` that must be Ready.

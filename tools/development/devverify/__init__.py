@@ -56,7 +56,7 @@ from .profiles import (
     render_profile_value,
     supported_apps,
 )
-from .terraform import push_branch, run_terraform
+from .terraform import check_terraform_inputs, push_branch, run_terraform
 from .workflow import render_activation_template, run_acceptance
 
 
@@ -109,6 +109,7 @@ __all__ = (
     "run_acceptance",
     "run_command",
     "run_terraform",
+    "check_terraform_inputs",
     "supported_apps",
     "validate_app",
     "validate_branch",
