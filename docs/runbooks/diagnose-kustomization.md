@@ -62,9 +62,8 @@ flux resume kustomization <name>
 
 ## SOPS Secret Recovery
 
-Only `private-apps` (the private repo) still decrypts SOPS. If it fails with
-`decryption failed`, recreate the key from 1Password ("SOPS age key" in
-`cluster bootstrap`):
+If a Kustomization fails with `decryption failed`, recreate the key from
+1Password ("SOPS age key" in `cluster bootstrap`):
 
 ```bash
 kubectl create secret generic sops-age \
