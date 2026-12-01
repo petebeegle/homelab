@@ -342,11 +342,11 @@ When a profile exposes `routeUrls`, browser smoke can use those rendered URLs as
 | `jellyfin` | Automated | Branch overlay is isolated by `${branch_slug}` and verifies Flux Kustomization, HelmRelease, PVC, Service, HTTPRoute, and web-shell probe. |
 | `home-assistant` | Automated | Branch overlay is isolated by `${branch_slug}` and verifies Flux Kustomization, PVC, Service, HTTPRoute, and web-shell probe. |
 | `nexus` | Automated | Production Nexus runs on the Synology NAS; `kubernetes/apps/nexus/branch/` is a development stand-in at the pinned image version. PR smoke proves a stand-in change (usually a Renovate image bump) boots and serves. Changes to `terraform/external/nexus` are not covered. |
-| `pihole` | Gap | Production app uses a SOPS-managed admin password Secret and a DNS LoadBalancer address. Add a branch overlay only with staged development secret evidence and a development-safe DNS Service shape. |
-| `foundryvtt` | Gap | Production app requires the SOPS-managed Foundry credential/license Secret and persistent data PVC. Use `tools/foundry_bluegreen.py dev-rehearse`, which applies a fixture on demand, for deployment mechanics; add a real branch smoke only with safe development secrets and storage expectations. |
+| `pihole` | Gap | Production app uses a 1Password-managed admin password Secret and a DNS LoadBalancer address. Add a branch overlay only with staged development secret evidence and a development-safe DNS Service shape. |
+| `foundryvtt` | Gap | Production app requires the 1Password-managed Foundry credential/license Secret and persistent data PVC. Use `tools/foundry_bluegreen.py dev-rehearse`, which applies a fixture on demand, for deployment mechanics; add a real branch smoke only with safe development secrets and storage expectations. |
 | `immich` | Automated | Branch overlay deploys production's chart and values into `immich-${branch_slug}`, with Secrets redirected to development's 1Password items, an in-cluster API ping and a config-loaded probe. It requires development base reconciliation for `local-path-provisioner`, `cloudnative-pg`, `nfs-csi`, and `gateway`. |
-| `authentik` | Gap | Lives under `kubernetes/infra/authentik`, depends on encrypted secrets and infra-level dependencies, and is not part of the current development app branch overlay model. |
-| `monitoring`/Grafana | Gap | Lives under `kubernetes/infra/monitoring`, spans multiple namespaces and Grafana operator resources, and requires encrypted Grafana credentials/env secrets. Use monitoring-specific validation until a dedicated development infra profile exists. |
+| `authentik` | Gap | Lives under `kubernetes/infra/authentik`, depends on production-only 1Password secrets and infra-level dependencies, and is not part of the current development app branch overlay model. |
+| `monitoring`/Grafana | Gap | Lives under `kubernetes/infra/monitoring`, spans multiple namespaces and Grafana operator resources, and requires production-only Grafana credentials/env secrets. Use monitoring-specific validation until a dedicated development infra profile exists. |
 
 ### Synthetic Smoke Source Audit
 

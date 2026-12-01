@@ -66,6 +66,12 @@ repos:
         language: system
         files: ^(kubernetes/infra/authentik/blueprints/synology-oauth\.yaml|tools/policy/check_synology_oauth_redirect\.py|\.pre-commit-config\.yaml)$
         pass_filenames: false
+      - id: no-secret-values
+        name: Check no Secret manifest carries values
+        entry: python3 tools/policy/check_secret_manifests.py
+        language: system
+        files: \.(ya?ml)$|^tools/policy/check_secret_manifests\.py$
+        pass_filenames: false
       - id: mcp-config-consistency
         name: Check MCP config consistency
         entry: python3 tools/policy/check_mcp_config_consistency.py

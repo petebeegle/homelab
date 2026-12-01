@@ -15,7 +15,7 @@ class HookMigrationContractTests(unittest.TestCase):
             for item in group.get("hooks", [])
         ]
         self.assertFalse(any("pre_commit_check.sh" in cmd for cmd in commands))
-        self.assertTrue(any("sops_guard.sh" in cmd for cmd in commands))
+        self.assertTrue(any("secret_guard.sh" in cmd for cmd in commands))
 
         ci = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("pre-commit run --all-files", ci)
@@ -42,13 +42,15 @@ class HookMigrationContractTests(unittest.TestCase):
             "implementation_workflow_guard.sh",
             "verifier_push_guard.sh",
             "user_prompt_submit.sh",
+            # Replaced by secret_guard.sh when the repo stopped using SOPS (#490).
+            "sops_guard.sh",
         ):
             self.assertFalse(any(name in cmd for cmd in commands), f"{name} is still wired")
             self.assertFalse((ROOT / ".codex/hooks" / name).exists(), f"{name} still exists")
 
     def test_the_two_safety_guards_stay_wired(self):
         commands = self._all_hook_commands()
-        for name in ("sops_guard.sh", "terraform_plan.sh"):
+        for name in ("secret_guard.sh", "terraform_plan.sh"):
             self.assertTrue(any(name in cmd for cmd in commands), f"{name} must stay wired (docs/decisions.md)")
             self.assertTrue((ROOT / ".codex/hooks" / name).exists())
 
@@ -84,7 +86,7 @@ class HookMigrationContractTests(unittest.TestCase):
         scripts = sorted(
             name for cmd in commands for name in re.findall(r"\.codex/hooks/([\w.-]+)", cmd)
         )
-        self.assertEqual(scripts, ["sops_guard.sh", "terraform_plan.sh"])
+        self.assertEqual(scripts, ["secret_guard.sh", "terraform_plan.sh"])
         self.assertEqual(len(commands), 2, f"unexpected extra Claude hooks: {commands}")
         for cmd in commands:
             # Claude Code only blocks a tool call on exit code 2.

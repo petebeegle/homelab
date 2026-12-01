@@ -62,10 +62,15 @@ flux resume kustomization <name>
 
 ## SOPS Secret Recovery
 
+Only `private-apps` (the private repo) still decrypts SOPS. If it fails with
+`decryption failed`, recreate the key from 1Password ("SOPS age key" in
+`cluster bootstrap`):
+
 ```bash
 kubectl create secret generic sops-age \
   -n flux-system \
   --from-file=age.agekey=~/.config/sops/age/keys.agekey
 ```
 
-Use the correct environment Age key.
+A `Secret` missing for any other workload is a 1Password item problem: see
+[1Password operator](./onepassword-operator.md).

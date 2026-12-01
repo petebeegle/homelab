@@ -108,20 +108,25 @@ the config volume is tied to one iGPU worker node, Jellyfin cannot move if that
 node is lost, and nothing in this repo backs the volume up. The old NFS copy
 used for the migration was removed in November 2026.
 
-## Secrets: SOPS today, moving to 1Password
+## Secrets live in 1Password, not in Git
 
-- Committed Kubernetes secrets are SOPS-encrypted with Age. Flux decrypts them
-  with the `sops-age` Secret. Files must be named `secret.yaml` or
-  `grafana-env.yaml` so `.sops.yaml` matches them.
-- Production also runs the 1Password operator with 17 mirrored items.
-  Development reads only from its own 1Password vault and holds no SOPS key:
-  every SOPS file is encrypted to the same Age key, so a cluster holding it can
-  read every production secret. Development's bootstrap uses the `onepassword`
-  mode, and `tools/tests/test_development_has_no_sops_key.py` fails if anything
-  development applies needs decryption. Finishing the move and removing SOPS is tracked in
-  issue #490. Until then a secret change has to be made in both places.
-- Terraform's own sensitive inputs live in ignored local `*.tfvars` files, not in
-  Git and not in SOPS. They are operator inputs, not cluster state.
+- Every Secret a workload reads comes from 1Password: an ID-only
+  `OnePasswordItem` in the repo, and the operator writes `<name>-onepassword` in
+  the cluster. Production reads vault `cluster production` hourly; development
+  reads its own vault and holds none of production's values.
+- **Why:** SOPS meant every secret change was made twice during the move, and
+  one Age key could read every production secret. 1Password was already the
+  bootstrap's trust root. Moved in #490 (#576 to #583, 2026-11-29 to 12-01).
+- No committed Kubernetes Secret may carry values, encrypted or not.
+  `tools/policy/check_secret_manifests.py` enforces it in pre-commit, CI and the
+  agents' secret guard. The one allowed shape is an empty
+  `kubernetes.io/service-account-token` Secret.
+- **Still on SOPS:** the private repo's own manifests. `private-apps` decrypts
+  them with `sops-age`, so production keeps the key and its `dual` bootstrap
+  until that repo moves (#490, part B). Older commits of this repo stay
+  encrypted to the same key, kept as "SOPS age key" in `cluster bootstrap`.
+- Terraform's own sensitive inputs live in ignored local `*.tfvars` files, kept
+  as 1Password documents. They are operator inputs, not cluster state.
 
 ## Talos and Proxmox are managed through their own tools
 
