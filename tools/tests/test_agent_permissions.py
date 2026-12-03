@@ -165,6 +165,11 @@ class AgentPermissionsTest(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertFalse(words & WRITE_VERBS, f"write verb in allowed tool: {sorted(words & WRITE_VERBS)}")
 
+    def test_tools_that_fetch_a_named_object_ask_first(self) -> None:
+        # resources_get returns the whole object, so it can print a Secret's
+        # values; reading one should be a decision, not a default.
+        self.assertNotIn("mcp__kubernetes__resources_get", self.mcp_rules)
+
     def test_no_bash_rule_allows_a_mutating_command(self) -> None:
         regexes = [(pattern, bash_rule_regex(pattern)) for pattern in self.bash_patterns]
         for command in mutating_commands():

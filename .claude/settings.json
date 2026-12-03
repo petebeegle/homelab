@@ -28,7 +28,6 @@
       "mcp__kubernetes__pods_list_in_namespace",
       "mcp__kubernetes__pods_log",
       "mcp__kubernetes__pods_top",
-      "mcp__kubernetes__resources_get",
       "mcp__kubernetes__resources_list",
       "Bash(flux check:*)",
       "Bash(flux get:*)",
