@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import math
 import shlex
-from typing import Sequence
+import time
+from typing import Callable, Sequence
 
-from .config import FLUX_NAMESPACE, AppConfig, HttpProbe, Runner, VerificationError
+from .config import FLUX_NAMESPACE, AppConfig, Duration, HttpProbe, Runner, VerificationError
 from .kube import kubectl, run_command
 from .profiles import load_smoke_profile, render_profile_value
 
@@ -16,36 +18,24 @@ def assert_smoke_profile(config: AppConfig, profile, *, runner: Runner) -> None:
     run_command(kubectl(config, "get", "namespace", name), runner=runner, timeout=config.timeout)
     for kustomization in profile.kustomizations:
         resource_name = render_profile_value(kustomization, config=config, field="kustomization")
-        run_command(
-            kubectl(
-                config,
-                "-n",
-                FLUX_NAMESPACE,
-                "wait",
-                f"kustomization.kustomize.toolkit.fluxcd.io/{resource_name}",
-                "--for=condition=Ready",
-                f"--timeout={config.timeout.raw}",
-            ),
+        wait_failing_fast(
+            config,
+            ["-n", FLUX_NAMESPACE, "wait", f"kustomization.kustomize.toolkit.fluxcd.io/{resource_name}", "--for=condition=Ready"],
+            namespace=name,
             runner=runner,
-            timeout=config.timeout,
+            context=f"namespace {name}",
         )
     for secret_ref in profile.secret_refs:
         resource_name = render_profile_value(secret_ref, config=config, field="secretRef")
         run_command(kubectl(config, "-n", name, "get", "secret", resource_name), runner=runner, timeout=config.timeout)
     for helm_release in profile.helm_releases:
         resource_name = render_profile_value(helm_release, config=config, field="helmRelease")
-        run_command(
-            kubectl(
-                config,
-                "-n",
-                name,
-                "wait",
-                f"helmrelease.helm.toolkit.fluxcd.io/{resource_name}",
-                "--for=condition=Ready",
-                f"--timeout={config.timeout.raw}",
-            ),
+        wait_failing_fast(
+            config,
+            ["-n", name, "wait", f"helmrelease.helm.toolkit.fluxcd.io/{resource_name}", "--for=condition=Ready"],
+            namespace=name,
             runner=runner,
-            timeout=config.timeout,
+            context=f"namespace {name}",
         )
     wait_for_active_pods_ready(
         config,
@@ -244,11 +234,100 @@ def wait_for_active_pods_ready(
         namespace_name = pod_namespace_name(pod, default=namespace)
         if namespace_name is None:
             raise VerificationError(f"{context} pod {name} did not include a namespace")
+        if namespace is not None:
+            wait_failing_fast(
+                config,
+                ["-n", namespace_name, "wait", f"pod/{name}", "--for=condition=Ready"],
+                namespace=namespace_name,
+                runner=runner,
+                context=context,
+            )
+            continue
         run_command(
             kubectl(config, "-n", namespace_name, "wait", f"pod/{name}", "--for=condition=Ready", f"--timeout={config.timeout.raw}"),
             runner=runner,
             timeout=config.timeout,
         )
+
+
+# Waiting reasons a container does not leave by itself, or only after a person fixes something.
+STUCK_REASONS = frozenset(
+    {"ImagePullBackOff", "ErrImagePull", "CrashLoopBackOff", "CreateContainerConfigError", "CreateContainerError", "InvalidImageName"}
+)
+WAIT_SLICE_S = 30
+# How long a container may stay stuck before the wait gives up: one image-pull retry or a
+# single restart is not a failure.
+STUCK_GRACE_S = 90
+
+
+def stuck_containers(pods: Sequence[dict[str, object]]) -> dict[str, str]:
+    """`pod/container` -> a readable line, for every container waiting in a STUCK_REASONS state. Keyed
+    without the reason: a failing pull flips between ErrImagePull and ImagePullBackOff."""
+    found: dict[str, str] = {}
+    for pod in pods:
+        if is_pod_deleting(pod):
+            continue
+        status = pod.get("status", {})
+        if not isinstance(status, dict):
+            continue
+        for key in ("initContainerStatuses", "containerStatuses"):
+            for container in status.get(key) or []:
+                waiting = (container.get("state") or {}).get("waiting") or {}
+                reason = waiting.get("reason")
+                if reason in STUCK_REASONS:
+                    name = f"{pod_name(pod)}/{container.get('name', '?')}"
+                    message = str(waiting.get("message", "")).strip()[:200]
+                    found[name] = f"pod {name} is {reason}" + (f": {message}" if message else "")
+    return found
+
+
+def wait_failing_fast(
+    config: AppConfig,
+    target: Sequence[str],
+    *,
+    namespace: str,
+    runner: Runner,
+    context: str,
+    start: Sequence[str] | None = None,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """`kubectl <target> --timeout=...` within config.timeout, run in WAIT_SLICE_S slices. Between
+    slices, fail at once if a container in `namespace` has been stuck for STUCK_GRACE_S, instead of
+    waiting out the whole timeout. A wait that errors without timing out fails at once, as before.
+    `start`, a full command that takes --timeout (`flux reconcile ...`), runs as the first slice."""
+    deadline = clock() + config.timeout.seconds
+    stuck_since: dict[str, float] = {}
+    first = True
+    while True:
+        step = max(1, min(WAIT_SLICE_S, math.ceil(deadline - clock())))
+        started = clock()
+        command = [*start, f"--timeout={step}s"] if (first and start) else kubectl(config, *target, f"--timeout={step}s")
+        first = False
+        try:
+            run_command(
+                command,
+                runner=runner,
+                timeout=Duration(f"{step + 60}s", step + 60),
+            )
+            return
+        except VerificationError:
+            if clock() >= deadline or clock() - started < step - 1:
+                raise
+        pods_result = run_command(
+            kubectl(config, "-n", namespace, "get", "pods", "-o", "json"),
+            runner=runner,
+            timeout=config.timeout,
+            capture_output=True,
+        )
+        now = clock()
+        current = stuck_containers(parse_pods(str(getattr(pods_result, "stdout", "")), context=context))
+        stuck_since = {key: stuck_since.get(key, now) for key in current}
+        stuck = [line for key, line in sorted(current.items()) if now - stuck_since[key] >= STUCK_GRACE_S]
+        if stuck:
+            raise VerificationError(
+                f"{context}: {'; '.join(stuck)} (stuck for {STUCK_GRACE_S}s or more; not waiting out {config.timeout.raw})"
+            )
 
 
 def parse_pods(pods_json: str, *, context: str) -> list[dict[str, object]]:

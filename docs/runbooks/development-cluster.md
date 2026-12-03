@@ -280,6 +280,13 @@ Keep the branch environment for debugging:
 python3 tools/development/verify_branch_deploy.py --app whoami --branch codex/example-change --slug example-change --push --keep --timeout 20m
 ```
 
+`--timeout` (default 10m) bounds each wait. The waits for the app's Kustomization,
+HelmReleases and pods run in 30-second slices and fail early when a container in
+the app's namespace has stayed in `ImagePullBackOff`, `ErrImagePull`,
+`CrashLoopBackOff`, `CreateContainerConfigError`, `CreateContainerError` or
+`InvalidImageName` for 90 seconds; the error names the pod and the reason. A
+broken image fails in about two minutes instead of the whole timeout.
+
 When `--keep` is not set, cleanup is attempted after activation even if verification fails. Cleanup deletes the branch `Kustomization`, waits for the branch namespace to be pruned, and then deletes the branch `GitRepository`. If `--keep` is set, manually delete the Flux resources and confirm the namespace is gone before reusing the slug:
 
 ```sh
