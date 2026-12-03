@@ -82,6 +82,8 @@ fd get kustomizations   # flux against development; fp for production
 
 Agent tooling runs inside the devcontainer. MCP servers are configured in `.mcp.json` (Claude Code, under `mcpServers`) and `.codex/config.toml` (Codex). No MCP credentials are committed. Each server's npm package is pinned to an exact version, the same in both files, and Renovate opens a PR to bump it; it is never auto-merged. `tools/policy/check_mcp_config_consistency.py` (pre-commit) rejects an unpinned package, a server outside `mcpServers`, or core servers that differ between the files.
 
+The committed Claude Code allowlist (`.claude/settings.json`) auto-approves read-only tools only; anything that can change a cluster, a Talos node or Terraform state prompts first, and so does the Kubernetes MCP `resources_get`, which can print a Secret's values. `tools/tests/test_agent_permissions.py` enforces this. Bash rules match the command text from the start, so put flags after the subcommand for a read to run without a prompt: `talosctl get members -n <ip> --talosconfig ~/.talos/homelab-development.config`, not `talosctl -n <ip> get members`.
+
 ## More
 
 - [Proxmox No-Subscription Repository](./docs/runbooks/proxmox-no-subscription-repository.md)
