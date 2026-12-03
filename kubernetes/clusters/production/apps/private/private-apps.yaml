@@ -15,10 +15,6 @@ spec:
     name: homelab-private
   dependsOn:
     - name: private-source
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-age
   postBuild:
     substituteFrom:
       - kind: ConfigMap

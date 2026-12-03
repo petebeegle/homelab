@@ -242,8 +242,6 @@ Development uses `192.168.30.224/28` and `192.168.40.224/28` for its pools.
 Each has an issue with the plan:
 
 - The NAS, which holds Terraform state and app data, is not backed up (#555).
-- Production still holds the SOPS key and bootstraps in `dual` mode (#490
-  part B).
 - The production smoke job has no outside watcher and skips some apps and the
   public path (#492).
 - `dev-smoke` is informational, not yet required (#477). Renovate auto-merge

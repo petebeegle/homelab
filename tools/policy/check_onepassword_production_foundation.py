@@ -73,7 +73,6 @@ def check_repository(root: Path) -> list[str]:
     errors += require(prod_kustomization, r"(?m)^  - onepassword-operator\.yaml$", "production must activate onepassword-operator")
     errors += require(prod_operator, r"path: \./kubernetes/infra/controllers/onepassword-operator", "production must reuse the shared operator")
     errors += require(prod_operator, r"(?s)dependsOn:.*- name: crds", "operator must depend on CRDs")
-    errors += require(terraform_main, r'FLUX_BOOTSTRAP_SECRET_PROVIDER\s*=\s*"dual"', "production bootstrap must use dual mode")
     errors += require(terraform_main, r"OP_SERVICE_ACCOUNT_TOKEN_REF\s*=\s*var\.onepassword_service_account_token_ref", "production must pass only the token reference")
     errors += require(terraform_variables, r'op://cluster bootstrap/onepassword-production-operator/credential', "production token reference is missing")
     errors += require(metrics, r"(?s)group: onepassword\.com.*kind: OnePasswordItem.*name: \"item_info\"", "OnePasswordItem readiness metric is missing")
@@ -90,14 +89,6 @@ def check_repository(root: Path) -> list[str]:
         errors.append("both 1Password alerts must use a ten-minute pending duration")
     if alerts.count("execErrState: Error") != 2:
         errors.append("both 1Password alerts must surface evaluation errors")
-
-    production_tree = root / "kubernetes/clusters/production"
-    sops_age_references = sum(
-        path.read_text(encoding="utf-8").count("name: sops-age")
-        for path in production_tree.rglob("*.yaml")
-    )
-    if sops_age_references < 1:
-        errors.append("production must retain the sops-age trust root and consumers")
 
     return errors
 

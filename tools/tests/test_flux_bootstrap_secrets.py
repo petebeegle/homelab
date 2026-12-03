@@ -62,15 +62,11 @@ fi
     def tearDown(self) -> None:
         self.tempdir.cleanup()
 
-    def test_dual_mode_installs_both_secrets_without_exposing_token(self) -> None:
-        result = self._run(
-            FLUX_BOOTSTRAP_SECRET_PROVIDER="dual",
-            OP_SERVICE_ACCOUNT_TOKEN_REF="op://Homelab Bootstrap/development/token",
-        )
+    def test_installs_the_1password_token_without_exposing_it(self) -> None:
+        result = self._run(OP_SERVICE_ACCOUNT_TOKEN_REF="op://Homelab Bootstrap/development/token")
 
         self.assertEqual(result.returncode, 0, result.stderr)
         log = self.log.read_text(encoding="utf-8")
-        self.assertIn("secret generic sops-age", log)
         self.assertIn("secret generic onepassword-service-account-token", log)
         self.assertIn("op read --no-newline op://Homelab Bootstrap/development/token", log)
         self.assertIn("token-file-mode=600", log)
@@ -80,38 +76,26 @@ fi
         self.assertIsNotNone(token_path)
         self.assertFalse(Path(token_path.group(1)).exists())
 
-    def test_default_mode_remains_sops_only(self) -> None:
+    def test_never_installs_a_sops_key(self) -> None:
+        # Even when an old caller still asks for a SOPS mode and a key file is present.
+        for mode in ("sops", "dual"):
+            with self.subTest(mode=mode):
+                result = self._run(
+                    FLUX_BOOTSTRAP_SECRET_PROVIDER=mode,
+                    OP_SERVICE_ACCOUNT_TOKEN_REF="op://bootstrap/development/token",
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("sops-age", self.log.read_text(encoding="utf-8"))
+
+    def test_missing_onepassword_reference_fails_before_cluster_changes(self) -> None:
         result = self._run()
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        log = self.log.read_text(encoding="utf-8")
-        self.assertIn("secret generic sops-age", log)
-        self.assertNotIn("onepassword-service-account-token", log)
-        self.assertNotIn("op read", log)
-
-    def test_onepassword_mode_does_not_require_age_key(self) -> None:
-        self.age_key.unlink()
-
-        result = self._run(
-            FLUX_BOOTSTRAP_SECRET_PROVIDER="onepassword",
-            OP_SERVICE_ACCOUNT_TOKEN_REF="op://bootstrap/development/token",
-        )
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        log = self.log.read_text(encoding="utf-8")
-        self.assertNotIn("sops-age", log)
-        self.assertIn("onepassword-service-account-token", log)
-
-    def test_unknown_mode_fails_before_cluster_changes(self) -> None:
-        result = self._run(FLUX_BOOTSTRAP_SECRET_PROVIDER="mystery")
-
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("unsupported bootstrap secret provider", result.stderr)
+        self.assertIn("OP_SERVICE_ACCOUNT_TOKEN_REF is required", result.stderr)
         self.assertFalse(self.log.exists())
 
     def test_empty_onepassword_token_fails_without_applying_secret(self) -> None:
         result = self._run(
-            FLUX_BOOTSTRAP_SECRET_PROVIDER="onepassword",
             OP_SERVICE_ACCOUNT_TOKEN_REF="op://bootstrap/development/token",
             FAKE_EMPTY_OP_TOKEN="true",
         )
@@ -122,11 +106,8 @@ fi
         self.assertNotIn("onepassword-service-account-token", log)
         self.assertNotIn(TOKEN_SENTINEL, result.stderr)
 
-    def test_dual_mode_is_idempotent(self) -> None:
-        overrides = {
-            "FLUX_BOOTSTRAP_SECRET_PROVIDER": "dual",
-            "OP_SERVICE_ACCOUNT_TOKEN_REF": "op://bootstrap/development/token",
-        }
+    def test_is_idempotent(self) -> None:
+        overrides = {"OP_SERVICE_ACCOUNT_TOKEN_REF": "op://bootstrap/development/token"}
 
         first = self._run(**overrides)
         second = self._run(**overrides)
@@ -134,24 +115,11 @@ fi
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertEqual(second.returncode, 0, second.stderr)
         log = self.log.read_text(encoding="utf-8")
-        self.assertEqual(log.count("secret generic sops-age"), 2)
         self.assertEqual(log.count("secret generic onepassword-service-account-token"), 2)
-        self.assertGreaterEqual(log.count("kubectl apply -f -"), 6)
-
-    def test_missing_age_key_fails_before_cluster_changes(self) -> None:
-        self.age_key.unlink()
-
-        result = self._run(FLUX_BOOTSTRAP_SECRET_PROVIDER="sops")
-
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("SOPS Age key is missing or empty", result.stderr)
-        self.assertFalse(self.log.exists())
+        self.assertGreaterEqual(log.count("kubectl apply -f -"), 4)
 
     def test_invalid_onepassword_reference_fails_before_token_read(self) -> None:
-        result = self._run(
-            FLUX_BOOTSTRAP_SECRET_PROVIDER="onepassword",
-            OP_SERVICE_ACCOUNT_TOKEN_REF="not-a-secret-reference",
-        )
+        result = self._run(OP_SERVICE_ACCOUNT_TOKEN_REF="not-a-secret-reference")
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must be an op:// secret reference", result.stderr)

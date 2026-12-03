@@ -99,12 +99,9 @@ fd get kustomizations
 ## Flux Bootstrap
 
 The development Terraform root runs the shared bootstrap script with
-`FLUX_BOOTSTRAP_PATH=./kubernetes/clusters/development` and
-`FLUX_BOOTSTRAP_SECRET_PROVIDER=onepassword`, which installs only
-`onepassword-system/onepassword-service-account-token`. Development holds no
-SOPS key (see the secrets entry in [decisions](../decisions.md)); production
-uses `dual`, which also installs `flux-system/sops-age`. The helper defaults to
-`sops` only when no mode is set.
+`FLUX_BOOTSTRAP_PATH=./kubernetes/clusters/development`. Like production's, it
+installs only `onepassword-system/onepassword-service-account-token` (see the
+secrets entry in [decisions](../decisions.md)).
 
 Before applying development Terraform:
 
@@ -127,7 +124,6 @@ For a manual bootstrap or an existing development cluster, install the
 
 ```sh
 export KUBECONFIG="$HOME/.kube/homelab-development.config"
-export FLUX_BOOTSTRAP_SECRET_PROVIDER=onepassword
 export OP_SERVICE_ACCOUNT_TOKEN_REF='op://cluster bootstrap/onepassword-development-operator/credential'
 terraform/scripts/install-flux-bootstrap-secrets.sh
 
