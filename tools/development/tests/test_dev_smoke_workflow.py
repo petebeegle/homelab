@@ -251,6 +251,15 @@ class DevSmokeWorkflowTest(unittest.TestCase):
         self.assertIn({"context": "dev-smoke", "integration_id": 15368}, checks)
         self.assertRegex(jobs(read())["dev-smoke"], r"(?m)^    name: dev-smoke$")
 
+    def test_an_actions_policy_allows_its_trigger(self) -> None:
+        # GitHub blocks pull_request_target on public repositories unless an Actions event policy
+        # allows it (enforced from 2026-12-02). The policy is scoped to this workflow only.
+        policy = json.loads((REPO_ROOT / ".github/actions-policies/dev-smoke-pull-request-target.json").read_text(encoding="utf-8"))
+        self.assertEqual(policy["enforcement"], "active")
+        self.assertEqual(policy["conditions"]["workflow_path"], {"include": [".github/workflows/dev-smoke.yml"], "exclude": []})
+        self.assertEqual(policy["rules"], [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}])
+        self.assertTrue(WORKFLOW.exists())
+
     def report(self, **env: str) -> subprocess.CompletedProcess[str]:
         """Run the aggregator's script with the given job results and classifier outputs."""
         (script,) = indented_blocks(jobs(read())["dev-smoke"], "run: |", 8)

@@ -1,0 +1,13 @@
+{
+  "name": "dev-smoke-pull-request-target",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": { "include": [".github/workflows/dev-smoke.yml"], "exclude": [] }
+  },
+  "rules": [
+    {
+      "type": "restrict_action_events",
+      "parameters": { "allowed_events": ["pull_request_target"] }
+    }
+  ]
+}
