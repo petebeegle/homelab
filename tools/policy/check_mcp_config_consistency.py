@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
-"""Validate shared MCP server config consistency."""
+"""Validate shared MCP server config consistency.
+
+The core servers must be configured identically for Claude Code (.mcp.json) and
+Codex (.codex/config.toml), every server must live where its client reads it,
+and every npx-launched package must be pinned to an exact version so a session
+never runs unreviewed code. Codex may carry extra servers (for example
+playwright) that .mcp.json lacks.
+"""
 
 from __future__ import annotations
 
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -18,12 +26,25 @@ from homelab_tools.reporting import CheckResult
 
 ROOT = Path(__file__).resolve().parents[2]
 CORE_SERVERS = ("kubernetes", "terraform", "context7")
+EXACT_VERSION = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
+NPX_OPTIONS_WITH_VALUE = ("-p", "--package", "-c", "--call")
 
 
 def main() -> int:
+    result = check(ROOT)
+    if not result.ok:
+        result.print()
+    return result.exit_code()
+
+
+def check(root: Path) -> CheckResult:
     result = CheckResult("MCP config consistency check failed:")
-    mcp_json = load_mcp_json(ROOT / ".mcp.json")
-    codex_toml = load_codex_toml(ROOT / ".codex" / "config.toml")
+    mcp_data = read_json(root / ".mcp.json")
+    for key in mcp_data:
+        if key != "mcpServers":
+            result.add(f".mcp.json: top-level key {key} is outside mcpServers; Claude Code ignores it")
+    mcp_json = mcp_data.get("mcpServers", {})
+    codex_toml = load_codex_toml(root / ".codex" / "config.toml")
 
     for server in CORE_SERVERS:
         if server not in mcp_json:
@@ -35,20 +56,43 @@ def main() -> int:
                 if mcp_json[server].get(field) != codex_toml[server].get(field):
                     result.add(f"{server}: {field} differs between .mcp.json and .codex/config.toml")
 
-    if not result.ok:
-        result.print()
-    return result.exit_code()
+    for source, servers in ((".mcp.json", mcp_json), (".codex/config.toml", codex_toml)):
+        for server, config in servers.items():
+            for issue in unpinned(server, config):
+                result.add(f"{source}: {issue}")
+    return result
 
 
-def load_mcp_json(path: Path) -> dict[str, dict[str, Any]]:
-    data = read_json(path)
-    servers = data.get("mcpServers", {}).copy()
-    for key, value in data.items():
-        if key == "mcpServers":
+def unpinned(server: str, config: dict[str, Any]) -> list[str]:
+    if Path(str(config.get("command", ""))).name != "npx":
+        return []
+    package = npx_package(config.get("args", []))
+    if package is None:
+        return [f"{server}: no npx package found in args"]
+    if not EXACT_VERSION.match(package_version(package)):
+        return [f"{server}: {package} is not pinned to an exact version"]
+    return []
+
+
+def npx_package(args: list[str]) -> str | None:
+    """The package npx runs: the --package value, else the first positional argument."""
+    iterator = iter(args)
+    for arg in iterator:
+        if arg in ("-p", "--package"):
+            return next(iterator, None)
+        if arg.startswith("--package="):
+            return arg.split("=", 1)[1]
+        if arg in NPX_OPTIONS_WITH_VALUE:
+            next(iterator, None)
             continue
-        if isinstance(value, dict) and "command" in value:
-            servers[key] = value
-    return servers
+        if not arg.startswith("-"):
+            return arg
+    return None
+
+
+def package_version(package: str) -> str:
+    name_end = package.find("@", 1)
+    return "" if name_end == -1 else package[name_end + 1 :]
 
 
 def load_codex_toml(path: Path) -> dict[str, dict[str, Any]]:
