@@ -66,6 +66,21 @@ class RunnerTest(unittest.TestCase):
         self.assertRegex(self.release, r"(?m)^\s+image: ghcr\.io/petebeegle/homelab-dev-runner\S*$")
         self.assertIn("homelab-dev-runner", read(REPO_ROOT / ".github" / "workflows" / "runner-image.yml"))
 
+    def test_runner_image_is_pinned_by_digest(self) -> None:
+        # `latest` with imagePullPolicy Always meant any push to main changed the runner under
+        # running jobs. The digest pins it; Renovate proposes a new digest when `latest` moves.
+        for path in (APP / "app.yaml", APP / "dev-probe.yaml"):
+            text = read(path)
+            images = re.findall(r"(?m)^\s+image: (ghcr\.io/petebeegle/homelab-dev-runner\S*)$", text)
+            self.assertTrue(images, path.name)
+            for image in images:
+                self.assertRegex(image, r"^ghcr\.io/petebeegle/homelab-dev-runner:latest@sha256:[0-9a-f]{64}$", path.name)
+            self.assertNotIn("imagePullPolicy: Always", text, path.name)
+        self.assertEqual(
+            {re.search(r"@(sha256:[0-9a-f]{64})", read(APP / name)).group(1) for name in ("app.yaml", "dev-probe.yaml")}.__len__(),
+            1, "the runner and the dev probe use the same image",
+        )
+
     def test_credentials_come_from_the_cluster_production_vault(self) -> None:
         items = read(APP / "onepassword-items.yaml")
         self.assertIn(f'itemPath: "vaults/{PROD_VAULT}/items/github_arc"', items)

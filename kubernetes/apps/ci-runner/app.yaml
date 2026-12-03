@@ -48,8 +48,9 @@ spec:
         containers:
           - name: runner
             # Built by .github/workflows/runner-image.yml; uid 1002 matches its runner user.
-            image: ghcr.io/petebeegle/homelab-dev-runner:latest
-            imagePullPolicy: Always
+            # Pinned by digest; Renovate proposes the new digest when `latest` moves.
+            image: ghcr.io/petebeegle/homelab-dev-runner:latest@sha256:0bd5a04041b7a368b680f90eec1f2d925961e79b5df0b3daba1359400da43edd
+            imagePullPolicy: IfNotPresent
             command: ["/home/runner/run.sh"]
             env:
               - name: DEV_CLUSTER_KUBECONFIG
