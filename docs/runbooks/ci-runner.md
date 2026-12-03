@@ -10,9 +10,16 @@ can test and restore development from outside. Why: [decisions](../decisions.md#
 | Runner scale set, policy, 1Password items | `kubernetes/apps/ci-runner`, namespace `ci-runner` (production) |
 | The account it acts as in development | `kubernetes/apps/dev-runner` (development): ServiceAccount `dev-runner`, its Roles, and the `dev-runner-token` Secret |
 | How jobs get the development kubeconfig | `.github/actions/dev-kubeconfig`, from the file named by `DEV_CLUSTER_KUBECONFIG` |
+| The runner image | `tools/ci/runner-image`, built and pushed as `ghcr.io/petebeegle/homelab-dev-runner:latest` by `.github/workflows/runner-image.yml` on merge |
 
 One ephemeral runner pod at a time (`maxRunners: 1`); that is the lock that keeps
 smoke runs from overlapping in the shared development cluster.
+
+The scale set and the dev probe pull the image by digest
+(`:latest@sha256:...` in `app.yaml` and `dev-probe.yaml`), so a push changes
+nothing until that digest changes in Git. After a runner image change merges,
+Renovate proposes the new digest in a PR; merging it rolls the runner. Bump
+both files together: a test requires them to match.
 
 ## What fences it
 

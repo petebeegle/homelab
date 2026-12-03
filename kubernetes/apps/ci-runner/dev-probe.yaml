@@ -43,7 +43,7 @@ spec:
           containers:
             - name: probe
               # The runner image already has kubectl and curl and is cached on the nodes.
-              image: ghcr.io/petebeegle/homelab-dev-runner:latest
+              image: ghcr.io/petebeegle/homelab-dev-runner:latest@sha256:0bd5a04041b7a368b680f90eec1f2d925961e79b5df0b3daba1359400da43edd
               imagePullPolicy: IfNotPresent
               command: ["bash", "-c"]
               args:
