@@ -94,33 +94,18 @@ def reconcile_flux(config: AppConfig, profile: SmokeProfile, *, runner: Runner) 
         runner=runner,
         timeout=config.timeout,
     )
-    run_command(
-        flux(
-            config,
-            "reconcile",
-            "kustomization",
-            config.kustomization,
-            "--namespace",
-            FLUX_NAMESPACE,
-            "--with-source",
-            "--timeout",
-            config.timeout.raw,
-        ),
+    # flux reconcile waits for the Kustomization's health checks: with a pod stuck in
+    # ImagePullBackOff that is the whole timeout. Run it as a fail-fast wait instead.
+    from .checks import wait_failing_fast
+
+    namespace = render_profile_value(profile.namespace, config=config, field="namespace")
+    wait_failing_fast(
+        config,
+        ["-n", FLUX_NAMESPACE, "wait", f"kustomization.kustomize.toolkit.fluxcd.io/{config.kustomization}", "--for=condition=Ready"],
+        namespace=namespace,
         runner=runner,
-        timeout=config.timeout,
-    )
-    run_command(
-        kubectl(
-            config,
-            "-n",
-            FLUX_NAMESPACE,
-            "wait",
-            f"kustomization.kustomize.toolkit.fluxcd.io/{config.kustomization}",
-            "--for=condition=Ready",
-            f"--timeout={config.timeout.raw}",
-        ),
-        runner=runner,
-        timeout=config.timeout,
+        context=f"namespace {namespace}",
+        start=flux(config, "reconcile", "kustomization", config.kustomization, "--namespace", FLUX_NAMESPACE, "--with-source"),
     )
 
 

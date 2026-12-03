@@ -16,6 +16,8 @@ from .checks import (
     pod_namespace_name,
     pod_phase,
     probe_pod_overrides,
+    stuck_containers,
+    wait_failing_fast,
     wait_for_active_pods_ready,
 )
 from .cleanup import cleanup_branch_environment
@@ -115,5 +117,7 @@ __all__ = (
     "validate_branch",
     "validate_slug",
     "verify_cluster_base",
+    "stuck_containers",
+    "wait_failing_fast",
     "wait_for_active_pods_ready",
 )
