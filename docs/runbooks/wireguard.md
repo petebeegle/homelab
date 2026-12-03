@@ -137,6 +137,26 @@ The main container also receives `INIT_ENABLED`, `INIT_ALLOWED_IPS`, and `INIT_D
 Existing clients keep the per-client values copied when they were created.
 If a client has the old route or DNS values, regenerate or edit that client once after the global defaults are corrected.
 
+### MTU
+
+The tunnel MTU is 1280 (`mtu` in the same ConfigMap), not wg-easy's default 1420.
+Mobile networks often carry less than 1420 inside the tunnel, so large reply
+packets (TLS certificates, page content) were dropped: the client connected and
+names resolved, but pages stayed blank. 1280 is the IPv6 minimum and fits every
+path.
+
+The `wg-easy-defaults` initContainer sets it in three places:
+
+- `interfaces_table.mtu` for `wg0`, the server side;
+- `user_configs_table.default_mtu`, which new clients copy;
+- the `wg0` post-up and post-down hooks, which clamp the TCP segment size
+  (`TCPMSS --set-mss`, 1240 for IPv4 and 1220 for IPv6) in both directions. That
+  keeps web traffic working for a client still on a larger MTU.
+
+Existing clients keep the MTU they were created with. On a client that still
+shows blank pages off the home network, set `MTU = 1280` in its `[Interface]`
+section, or regenerate it.
+
 ## VPN DNS
 
 The `vpn-dns` CoreDNS service runs in the `wireguard` namespace and requests external LoadBalancer IP `192.168.40.250` from the Cilium external pool.
