@@ -54,22 +54,12 @@ flux resume kustomization <name>
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `decryption failed` | `sops-age` missing or wrong | Recreate or correct the Flux SOPS Secret |
 | `health check timeout` | Applied resource is not becoming Ready | Check pods, CRDs, PVCs, or route conditions in the target namespace |
 | `dependsOn is not ready` | Upstream Kustomization unhealthy | Diagnose the upstream Kustomization first |
 | GitRepository source error | Flux cannot fetch the repo | Check GitRepository status and credentials |
 | Resource stuck `Terminating` | Finalizer blocking deletion | Inspect the resource and remove finalizer only if safe |
 
-## SOPS Secret Recovery
+## A missing Secret
 
-If a Kustomization fails with `decryption failed`, recreate the key from
-1Password ("SOPS age key" in `cluster bootstrap`):
-
-```bash
-kubectl create secret generic sops-age \
-  -n flux-system \
-  --from-file=age.agekey=~/.config/sops/age/keys.agekey
-```
-
-A `Secret` missing for any other workload is a 1Password item problem: see
-[1Password operator](./onepassword-operator.md).
+A `Secret` a workload needs is missing or stale: that is a 1Password item
+problem. See [1Password operator](./onepassword-operator.md).

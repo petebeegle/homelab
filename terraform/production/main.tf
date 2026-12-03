@@ -146,12 +146,11 @@ resource "terraform_data" "bootstrap_script" {
     interpreter = ["/usr/bin/env", "bash"]
 
     environment = {
-      FLUX_BOOTSTRAP_PATH            = var.flux_bootstrap_path
-      FLUX_BOOTSTRAP_SECRET_PROVIDER = "dual"
-      GITHUB_TOKEN                   = var.github_token
-      GITHUB_USER                    = var.github_user
-      KUBECONFIG                     = pathexpand(var.kubeconfig_output_path)
-      OP_SERVICE_ACCOUNT_TOKEN_REF   = var.onepassword_service_account_token_ref
+      FLUX_BOOTSTRAP_PATH          = var.flux_bootstrap_path
+      GITHUB_TOKEN                 = var.github_token
+      GITHUB_USER                  = var.github_user
+      KUBECONFIG                   = pathexpand(var.kubeconfig_output_path)
+      OP_SERVICE_ACCOUNT_TOKEN_REF = var.onepassword_service_account_token_ref
     }
 
     command = abspath("${path.module}/../scripts/flux-install.sh")

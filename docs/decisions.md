@@ -121,9 +121,10 @@ used for the migration was removed in November 2026.
   `tools/policy/check_secret_manifests.py` enforces it in pre-commit, CI and the
   agents' secret guard. The one allowed shape is an empty
   `kubernetes.io/service-account-token` Secret.
-- Production still holds the `sops-age` key and bootstraps in `dual` mode
-  until #490 part B. Older commits stay encrypted to that key, kept as "SOPS
-  age key" in `cluster bootstrap`.
+- No cluster decrypts SOPS or holds an age key, and the bootstrap installs
+  only the 1Password operator token (`tools/tests/test_no_cluster_decrypts_sops.py`).
+  Older commits stay encrypted to the retired key, kept as "SOPS age key" in
+  `cluster bootstrap` only to read history.
 - Terraform's own sensitive inputs live in ignored local `*.tfvars` files, kept
   as 1Password documents. They are operator inputs, not cluster state.
 

@@ -14,7 +14,6 @@
     "ghcr.io/petebeegle/devcontainer-features/talosctl:1": {},
     "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {},
     "ghcr.io/devcontainers/features/terraform:1": {},
-    "ghcr.io/devcontainers-extra/features/sops:1": {},
     "ghcr.io/devcontainers/features/docker-in-docker:4": {},
     "ghcr.io/devcontainers/features/github-cli:1": {},
     "ghcr.io/devcontainers-extra/features/cloudflared:1": {},
@@ -37,9 +36,6 @@
       ]
     }
   },
-  "mounts": [
-    "source=${localEnv:HOME}/.config/sops/age,target=/home/vscode/.config/sops/age,type=bind,consistency=cached",
-  ],
   "forwardPorts": [
     12345 // alloy
   ],
