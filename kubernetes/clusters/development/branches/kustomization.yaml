@@ -8,3 +8,4 @@ resources:
   - home-assistant-template.yaml
   - immich-template.yaml
   - nexus-template.yaml
+  - pihole-template.yaml

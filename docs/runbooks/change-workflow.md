@@ -51,8 +51,8 @@ picked up automatically.
 - **App smoke** (`smoke` job): every changed file is under one
   `kubernetes/apps/<app>/` directory and that app's profile in
   `tools/development/smoke-profiles/` has `"prSmoke": true` (today: `whoami`,
-  `homepage`, `home-assistant`, `jellyfin`, `immich` and
-  `nexus`). When it gets the runner, it merges the PR onto current `main` on the
+  `homepage`, `home-assistant`, `jellyfin`, `immich`, `nexus` and
+  `pihole`). When it gets the runner, it merges the PR onto current `main` on the
   temporary branch `pr-smoke/pr-<N>`, creates a branch environment from it in
   the development cluster, checks it with the profile from `main`, runs the
   browser test where the profile has one, and removes the environment and the

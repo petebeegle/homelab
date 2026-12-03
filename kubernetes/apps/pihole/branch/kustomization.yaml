@@ -1,0 +1,85 @@
+---
+# Production's pihole (../base) in a branch namespace on the development cluster. The chart,
+# version and values are production's, so a PR that changes them is what the smoke test runs.
+# What development must not or cannot have is changed on the rendered manifests (an appended
+# HelmRelease post-render patch), and only that:
+# - production's DNS LoadBalancer address: the DNS Service becomes a ClusterIP, so development
+#   never announces production's DNS address;
+# - production's 1Password item is not in development's vault: the admin password reference
+#   becomes optional and Pi-hole assigns itself a random password.
+# The route is re-hosted on the branch hostname.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: pihole-${branch_slug}
+resources:
+  - ../base
+patches:
+  - target:
+      kind: Namespace
+      name: pihole
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: pihole-${branch_slug}
+      - op: replace
+        path: /metadata/labels/name
+        value: pihole-${branch_slug}
+  - target:
+      group: helm.toolkit.fluxcd.io
+      version: v2
+      kind: HelmRelease
+      name: pihole
+    patch: |-
+      # The HelmRepository moved into the branch namespace with everything else.
+      - op: replace
+        path: /spec/chart/spec/sourceRef/namespace
+        value: pihole-${branch_slug}
+      - op: add
+        path: /spec/postRenderers
+        value:
+          - kustomize:
+              patches:
+                - target:
+                    version: v1
+                    kind: Service
+                    name: pihole-dns
+                  patch: |
+                    apiVersion: v1
+                    kind: Service
+                    metadata:
+                      name: pihole-dns
+                      annotations:
+                        lbipam.cilium.io/sharing-key: null
+                    spec:
+                      type: ClusterIP
+                      loadBalancerIP: null
+                      externalTrafficPolicy: null
+                - target:
+                    group: apps
+                    version: v1
+                    kind: Deployment
+                    name: pihole
+                  patch: |
+                    apiVersion: apps/v1
+                    kind: Deployment
+                    metadata:
+                      name: pihole
+                    spec:
+                      template:
+                        spec:
+                          containers:
+                            - name: pihole
+                              env:
+                                - name: FTLCONF_webserver_api_password
+                                  valueFrom:
+                                    secretKeyRef:
+                                      optional: true
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: pihole-httproute
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: pihole-${branch_slug}.${cluster_domain}

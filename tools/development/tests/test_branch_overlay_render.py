@@ -22,6 +22,7 @@ REAL_DIRS = {
     "home-assistant": "kubernetes/apps/home-assistant",
     "jellyfin": "kubernetes/apps/jellyfin",
     "immich": "kubernetes/apps/immich",
+    "pihole": "kubernetes/apps/pihole",
 }
 
 # Smoke-tested apps whose production does not run on Kubernetes, so there is no real manifest to
@@ -34,6 +35,7 @@ STAND_INS = {
 HELM_RENDERED_SERVICES = {
     "jellyfin": {"jellyfin"},
     "immich": {"immich-server"},
+    "pihole": {"pihole-web", "pihole-dns"},
 }
 
 # Pod volumes a branch overlay may swap for something development can provide, and why.
@@ -220,8 +222,11 @@ class BranchOverlayRenderTest(unittest.TestCase):
                 if kind_of(doc) != "HelmRelease":
                     continue
                 production = real[name_of(doc).removesuffix(SUFFIX)]
-                self.assertEqual(pod_block_at(production, "values:", 2), "", f"{app}: production sets spec.values")
                 block = pod_block_at(doc, "values:", 2)
+                if pod_block_at(production, "values:", 2):
+                    # Production keeps its values inline: the branch must carry them unchanged.
+                    self.assertEqual(pod_block_at(production, "values:", 2), block, f"{app}: spec.values differ from production's")
+                    continue
                 leaves = [line.split(":", 1)[1].strip() for line in block.splitlines()[1:] if re.match(r"^\s+[A-Za-z_]+: \S", line)]
                 for leaf in leaves:
                     self.assertTrue(leaf.endswith("-onepassword"), f"{app}: spec.values sets {leaf!r}; only Secret redirects are allowed")
@@ -235,6 +240,24 @@ class BranchOverlayRenderTest(unittest.TestCase):
             self.assertIn(secret, values)
         cluster = next(d for d in docs if kind_of(d) == "Cluster")
         self.assertIn("name: immich-postgres-user-onepassword", cluster)
+
+    def test_pihole_branch_never_takes_productions_dns_address_and_needs_no_secret(self) -> None:
+        # Production's DNS Service is a LoadBalancer on a fixed LAN address. A branch copy must
+        # not claim it (Cilium would announce production's DNS address from development), so the
+        # appended post-render patch makes it a ClusterIP. Development's vault has no pihole item:
+        # the admin password Secret reference becomes optional, and Pi-hole picks a random one.
+        docs = documents(kustomize("kubernetes/apps/pihole/branch"))
+        self.assertEqual([d for d in docs if kind_of(d) in ("Secret", "OnePasswordItem")], [])
+        release = next(d for d in docs if kind_of(d) == "HelmRelease")
+        patches = pod_block_at(release, "postRenderers:", 2)
+        self.assertRegex(patches, r"name: pihole-dns\n(?:.*\n)*?\s+type: ClusterIP")
+        for key in ("loadBalancerIP", "externalTrafficPolicy", "lbipam.cilium.io/sharing-key"):
+            self.assertRegex(patches, rf"{re.escape(key)}: null", f"the patch must drop {key}")
+        self.assertRegex(patches, r"name: FTLCONF_webserver_api_password\n\s+valueFrom:\n\s+secretKeyRef:\n\s+optional: true")
+        self.assertNotIn("192.168.", "\n".join(d for d in docs if kind_of(d) != "HelmRelease"))
+        route = next(d for d in docs if kind_of(d) == "HTTPRoute")
+        self.assertIn("pihole-${branch_slug}.${cluster_domain}", route)
+        self.assertEqual(re.findall(r"(?m)^  - name: (internal|external|public)$", route), ["internal"])
 
     def test_profile_checked_objects_are_rendered(self) -> None:
         for app in smoke_tested_apps():

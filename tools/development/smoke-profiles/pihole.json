@@ -1,0 +1,39 @@
+{
+  "app": "pihole",
+  "gitRepository": "branch-pihole-${branch_slug}",
+  "activationTemplate": "kubernetes/clusters/development/branches/pihole-template.yaml",
+  "namespace": "pihole-${branch_slug}",
+  "routeUrls": [
+    "https://pihole-${branch_slug}.dev.lab.petebeegle.com"
+  ],
+  "checks": {
+    "kustomizations": [
+      "branch-pihole-${branch_slug}"
+    ],
+    "helmReleases": [
+      "pihole"
+    ],
+    "services": [
+      "pihole-web",
+      "pihole-dns"
+    ],
+    "httpRoutes": [
+      "pihole-httproute"
+    ],
+    "httpProbes": [
+      {
+        "service": "pihole-web",
+        "port": 80,
+        "path": "/admin/login",
+        "bodyRegex": "Pi-hole"
+      },
+      {
+        "service": "pihole-web",
+        "port": 80,
+        "path": "/api/info/login",
+        "bodyRegex": "\"dns\": ?true"
+      }
+    ]
+  },
+  "prSmoke": true
+}
