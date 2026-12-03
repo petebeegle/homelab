@@ -76,7 +76,7 @@ repos:
         name: Check MCP config consistency
         entry: python3 tools/policy/check_mcp_config_consistency.py
         language: system
-        files: ^(\.mcp\.json|\.codex/config\.toml|tools/policy/check_mcp_config_consistency\.py|\.pre-commit-config\.yaml)$
+        files: ^(\.mcp\.json|\.mcp/.*|\.codex/config\.toml|tools/policy/check_mcp_config_consistency\.py|\.pre-commit-config\.yaml)$
         pass_filenames: false
       - id: synthetic-smoke-mirroring
         name: Check synthetic smoke mirrored files

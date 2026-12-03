@@ -1,0 +1,8 @@
+# kubernetes-mcp-server settings, loaded with --config by .mcp.json and
+# .codex/config.toml. Run agent sessions from the repository root so this
+# relative path resolves.
+#
+# Deny Secrets so no tool (get, list, or anything else) can return Secret
+# values to an agent. The server calls this a best-effort guardrail; the
+# kubeconfig's RBAC is still the real access control.
+denied_resources = [{ group = "", version = "v1", kind = "Secret" }]
