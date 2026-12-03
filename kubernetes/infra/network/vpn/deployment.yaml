@@ -42,6 +42,11 @@ spec:
                 configMapKeyRef:
                   name: wireguard-global-config
                   key: default_dns
+            - name: WG_EASY_MTU
+              valueFrom:
+                configMapKeyRef:
+                  name: wireguard-global-config
+                  key: mtu
           volumeMounts:
             - mountPath: /etc/wireguard
               name: config
