@@ -22,6 +22,8 @@ kind: HelmRelease
 metadata:
   name: pihole
   namespace: pihole
+  annotations:
+    homelab.petebeegle.com/smoke-proof: pass
 spec:
   interval: 1h
   releaseName: pihole
