@@ -28,7 +28,8 @@ EXCLUDED = {
         "Home Assistant package (docs/runbooks/home-assistant.md)"
     ),
     "tools/vpn/test_defaults.mjs": (
-        "needs the libsql client from the wg-easy image; not runnable on a plain CI runner (see issue #477)"
+        "needs @libsql/client; the harness job in .github/workflows/verification-contract.yml "
+        "installs tools/vpn's pinned copy (npm ci --prefix tools/vpn) and runs it"
     ),
 }
 

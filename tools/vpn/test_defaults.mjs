@@ -3,10 +3,14 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { existsSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-// Run against the real libsql dependency, locally or inside the wg-easy image.
-const library = process.env.WG_TEST_LIBSQL || '/app/server/node_modules/@libsql/client/lib-esm/node.js';
+// Run against the real libsql client: tools/vpn's pinned copy (`npm ci --prefix tools/vpn`),
+// or the one inside the wg-easy image.
+const pinned = new URL('./node_modules/@libsql/client/lib-esm/node.js', import.meta.url);
+const library = process.env.WG_TEST_LIBSQL
+  || (existsSync(pinned) ? fileURLToPath(pinned) : '/app/server/node_modules/@libsql/client/lib-esm/node.js');
 const { createClient } = await import(pathToFileURL(resolve(library)).href);
 const manifest = await readFile(process.env.WG_TEST_CONFIG || 'kubernetes/infra/network/vpn/global-config.yaml', 'utf8');
 const source = manifest.split('  reconcile-wg-easy-defaults.mjs: |\n')[1]

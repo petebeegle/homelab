@@ -1,0 +1,8 @@
+{
+  "name": "homelab-vpn-tests",
+  "private": true,
+  "description": "Test dependency for test_defaults.mjs: the libsql client version the pinned wg-easy image ships.",
+  "devDependencies": {
+    "@libsql/client": "0.17.4"
+  }
+}

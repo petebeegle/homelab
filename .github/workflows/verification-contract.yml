@@ -24,3 +24,8 @@ jobs:
           node-version: "24.22.3"
       - name: Run shared verification contract
         run: python3 tools/verification/verify.py --profile harness
+      # Excluded from the plain harness: it needs @libsql/client, pinned in tools/vpn.
+      - name: Install the wg-easy defaults test dependency
+        run: npm ci --prefix tools/vpn --no-audit --no-fund
+      - name: Test the wg-easy defaults reconciler
+        run: node tools/vpn/test_defaults.mjs

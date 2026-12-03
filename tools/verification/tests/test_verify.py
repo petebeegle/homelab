@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import pathlib
 import subprocess
 import tempfile
@@ -56,6 +57,18 @@ class VerificationContractTests(unittest.TestCase):
         for relative, reason in verify.EXCLUDED.items():
             self.assertTrue((verify.ROOT / relative).is_file(), f"stale exclusion: {relative}")
             self.assertGreater(len(reason), 20, f"exclusion for {relative} needs a real reason")
+
+    def test_the_wg_easy_defaults_test_runs_in_ci_with_pinned_libsql(self):
+        """It needs @libsql/client, which the plain harness does not install; the harness job does."""
+        workflow = (verify.ROOT / ".github/workflows/verification-contract.yml").read_text(encoding="utf-8")
+        install = workflow.find("npm ci --prefix tools/vpn")
+        run = workflow.find("node tools/vpn/test_defaults.mjs")
+        self.assertGreaterEqual(install, 0, "the harness job must install tools/vpn's lockfile")
+        self.assertGreater(run, install, "the harness job must run the test after installing")
+        package = json.loads((verify.ROOT / "tools/vpn/package.json").read_text(encoding="utf-8"))
+        self.assertRegex(package["devDependencies"]["@libsql/client"], r"^\d+\.\d+\.\d+$", "pin the version wg-easy ships")
+        self.assertTrue((verify.ROOT / "tools/vpn/package-lock.json").is_file())
+        self.assertIn("verification-contract.yml", verify.EXCLUDED["tools/vpn/test_defaults.mjs"])
 
     def test_a_new_test_file_is_picked_up_without_editing_the_profile(self):
         with tempfile.TemporaryDirectory() as tmp:
