@@ -15,7 +15,8 @@
         "required_status_checks": [
           { "context": "Verification / harness", "integration_id": 15368 },
           { "context": "Pre-commit", "integration_id": 15368 },
-          { "context": "Flux render", "integration_id": 15368 }
+          { "context": "Flux render", "integration_id": 15368 },
+          { "context": "dev-smoke", "integration_id": 15368 }
         ]
       }
     }

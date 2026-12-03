@@ -207,7 +207,9 @@ without printing their contents:
 ## Branch protection on `main`
 
 Repository ruleset `main-required-checks` (id `27289884`) requires
-`Verification / harness`, `Pre-commit` and `Flux render` to pass before a merge. All are pinned
+`Verification / harness`, `Pre-commit`, `Flux render` and `dev-smoke` to pass
+before a merge. `dev-smoke` passes a PR it has nothing to test ("not
+smoke-tested") and fails one it should have tested but could not. All are pinned
 to the GitHub Actions app (`integration_id` 15368), so no other app can report a
 passing status under those names. Branches need not be up to date and no
 approving review is required. The rule file at
@@ -243,3 +245,24 @@ gh api -X PUT repos/petebeegle/homelab/rulesets/27289884 --input .github/ruleset
 Check names must match the check-run names exactly. Renaming a job in a workflow
 silently makes the old required name unsatisfiable and blocks every merge until
 the ruleset is updated (or bypassed).
+
+### Actions policy for `dev-smoke`
+
+`dev-smoke` triggers on `pull_request_target`, so GitHub always runs `main`'s
+copy of the workflow. Since 2026-12-02 GitHub blocks that event on public
+repositories unless an Actions event policy allows it; a blocked run ends in
+`startup_failure` with no jobs. The repository policy
+`dev-smoke-pull-request-target` allows the event for
+`.github/workflows/dev-smoke.yml` only. Its record is
+`.github/actions-policies/dev-smoke-pull-request-target.json`; like the ruleset,
+GitHub does not read the file. The workflow's own guard
+(`head.repo.full_name == github.repository` on every job) keeps fork PRs from
+running anything.
+
+```sh
+gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/petebeegle/homelab/actions/policies   # inspect
+gh api -X POST -H "X-GitHub-Api-Version: 2026-03-10" repos/petebeegle/homelab/actions/policies \
+  --input .github/actions-policies/dev-smoke-pull-request-target.json                      # create
+gh api -X PUT -H "X-GitHub-Api-Version: 2026-03-10" repos/petebeegle/homelab/actions/policies/<id> \
+  --input .github/actions-policies/dev-smoke-pull-request-target.json                      # update
+```
