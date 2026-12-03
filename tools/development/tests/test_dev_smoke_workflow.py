@@ -260,6 +260,14 @@ class DevSmokeWorkflowTest(unittest.TestCase):
         self.assertEqual(policy["rules"], [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}])
         self.assertTrue(WORKFLOW.exists())
 
+    def test_browser_dependencies_install_from_the_lockfile(self) -> None:
+        # npm install resolves fresh versions on every run; npm ci installs exactly the lockfile.
+        self.assertTrue((REPO_ROOT / "tests/browser/package-lock.json").is_file())
+        for path in (WORKFLOW, REPO_ROOT / ".github/workflows/browser-harness.yml"):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("npm ci", text, path.name)
+            self.assertNotRegex(text, r"npm install(?! --global)", path.name)
+
     def report(self, **env: str) -> subprocess.CompletedProcess[str]:
         """Run the aggregator's script with the given job results and classifier outputs."""
         (script,) = indented_blocks(jobs(read())["dev-smoke"], "run: |", 8)

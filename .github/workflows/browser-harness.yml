@@ -26,5 +26,5 @@ jobs:
       - name: Install Playwright test runner and list browser smoke
         working-directory: tests/browser
         run: |
-          npm install --no-save --package-lock=false --ignore-scripts
+          npm ci --no-audit --no-fund --ignore-scripts
           npx playwright test --list
