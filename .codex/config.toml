@@ -3,19 +3,19 @@ hooks = true
 
 [mcp_servers.kubernetes]
 command = "npx"
-args = ["-y", "kubernetes-mcp-server@latest"]
+args = ["-y", "kubernetes-mcp-server@0.1.3"]
 
 [mcp_servers.terraform]
 command = "npx"
-args = ["-y", "terraform-mcp-server@latest"]
+args = ["-y", "terraform-mcp-server@0.13.0"]
 
 [mcp_servers.context7]
 command = "npx"
-args = ["-y", "@upstash/context7-mcp@latest"]
+args = ["-y", "@upstash/context7-mcp@4.7.3"]
 
 [mcp_servers.playwright]
 command = "npx"
-args = ["@playwright/mcp@latest"]
+args = ["@playwright/mcp@0.0.86"]
 
 [[hooks.PreToolUse]]
 matcher = "^Bash$"

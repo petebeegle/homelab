@@ -90,6 +90,18 @@
       "depNameTemplate": "fluxcd/flux2",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "MCP server packages run through npx at an exact version; tools/policy/check_mcp_config_consistency.py keeps both configs pinned and in step.",
+      "managerFilePatterns": [
+        "/(?:^|/)\\.mcp\\.json$/",
+        "/(?:^|/)\\.codex/config\\.toml$/"
+      ],
+      "matchStrings": [
+        "\"(?<depName>(?:@[^/\"@\\s]+/)?[^/\"@\\s]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+[^\"\\s]*)\""
+      ],
+      "datasourceTemplate": "npm"
     }
   ],
   "terraform": {

@@ -151,6 +151,40 @@ class CustomManagerTest(unittest.TestCase):
                     )
 
 
+class McpServerTest(unittest.TestCase):
+    """MCP servers run through npx at a pinned version (tools/policy/check_mcp_config_consistency.py);
+    a regex manager must see each pin, or it stays at its first version for good."""
+
+    CONFIGS = (".mcp.json", ".codex/config.toml")
+    PACKAGE = re.compile(r'"((?:@[\w.-]+/)?[\w.-]+)@(\d[^"]*)"')
+
+    def test_every_pinned_server_package_is_seen_by_an_npm_regex_manager(self) -> None:
+        managers = [m for m in config().get("customManagers", []) if m.get("datasourceTemplate") == "npm"]
+        for name in self.CONFIGS:
+            text = (REPO_ROOT / name).read_text(encoding="utf-8")
+            pins = set(self.PACKAGE.findall(text))
+            self.assertTrue(pins, f"{name} has no pinned npm package")
+            covering = [m for m in managers if any(python_regex(p).search(name) for p in m["managerFilePatterns"])]
+            self.assertTrue(covering, f"no npm regex manager matches {name}")
+            found = {
+                (match.group("depName"), match.group("currentValue"))
+                for manager in covering
+                for string in manager["matchStrings"]
+                for match in python_regex(string).finditer(text)
+            }
+            with self.subTest(file=name):
+                self.assertEqual(found, pins)
+
+    def test_mcp_server_updates_are_never_automerged(self) -> None:
+        for rule in config().get("packageRules", []):
+            if rule.get("automerge"):
+                for name in self.CONFIGS:
+                    self.assertFalse(
+                        any(fnmatch.fnmatch(name, pattern) for pattern in rule.get("matchFileNames", [])),
+                        f"{name} is in an automerge rule",
+                    )
+
+
 class TalosVersionTest(unittest.TestCase):
     def default(self, root: str) -> str | None:
         text = (REPO_ROOT / "terraform" / root / "variables.tf").read_text(encoding="utf-8")

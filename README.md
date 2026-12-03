@@ -80,7 +80,7 @@ kp get nodes   # production cluster
 fd get kustomizations   # flux against development; fp for production
 ```
 
-Agent tooling runs inside the devcontainer. MCP servers are configured in `.mcp.json` (general clients) and `.codex/config.toml` (Codex). No MCP credentials are committed.
+Agent tooling runs inside the devcontainer. MCP servers are configured in `.mcp.json` (Claude Code, under `mcpServers`) and `.codex/config.toml` (Codex). No MCP credentials are committed. Each server's npm package is pinned to an exact version, the same in both files, and Renovate opens a PR to bump it; it is never auto-merged. `tools/policy/check_mcp_config_consistency.py` (pre-commit) rejects an unpinned package, a server outside `mcpServers`, or core servers that differ between the files.
 
 ## More
 
