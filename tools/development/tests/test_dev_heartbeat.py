@@ -110,6 +110,13 @@ class DevHeartbeatTest(unittest.TestCase):
         code, text = run([job(timedelta(seconds=LIMIT))])
         self.assertEqual(0, code, text)
 
+    def test_a_sub_minute_limit_and_age_are_shown_in_seconds(self) -> None:
+        code, text = run([job(timedelta(seconds=45))], max_age=30)
+        self.assertEqual(1, code)
+        self.assertIn("for 45s", text)
+        self.assertIn("(limit 30s;", text)
+        self.assertNotIn("0h00m", text)
+
     def test_one_second_past_the_limit_fails(self) -> None:
         code, _ = run([job(timedelta(seconds=LIMIT + 1))])
         self.assertEqual(1, code)

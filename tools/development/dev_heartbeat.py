@@ -23,6 +23,8 @@ def _parse(timestamp: str) -> datetime:
 
 
 def _format_age(seconds: int) -> str:
+    if seconds < 60:
+        return f"{seconds}s"
     hours, rest = divmod(seconds, 3600)
     return f"{hours}h{rest // 60:02d}m"
 
