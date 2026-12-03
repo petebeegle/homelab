@@ -245,7 +245,7 @@ class VerifyBranchDeployTest(unittest.TestCase):
     def test_profile_loading_discovers_current_supported_apps(self) -> None:
         profiles = verify.load_smoke_profiles()
 
-        self.assertEqual(set(profiles), {"home-assistant", "homepage", "immich", "jellyfin", "whoami", "nexus"})
+        self.assertEqual(set(profiles), {"home-assistant", "homepage", "immich", "jellyfin", "whoami", "nexus", "pihole"})
         self.assertEqual(profiles["nexus"].namespace, "nexus-${branch_slug}")
         self.assertEqual(profiles["nexus"].activation_template, "kubernetes/clusters/development/branches/nexus-template.yaml")
         self.assertEqual(profiles["nexus"].git_repository, "branch-nexus-${branch_slug}")
@@ -536,6 +536,19 @@ class VerifyBranchDeployTest(unittest.TestCase):
         sso = next(command for command in commands if "run p1-example-change" in command)
         self.assertIn("/Branding/Configuration", sso)
         self.assertIn("sso/OID/start/authentik", sso)
+
+    def test_pihole_profile_checks_the_admin_ui_and_the_dns_resolver(self) -> None:
+        profile = verify.load_smoke_profile("pihole")
+        self.assertTrue(profile.pr_smoke)
+        self.assertEqual(profile.namespace, "pihole-${branch_slug}")
+        self.assertEqual(profile.git_repository, "branch-pihole-${branch_slug}")
+        self.assertEqual(profile.kustomizations, ("branch-pihole-${branch_slug}",))
+        self.assertEqual(profile.helm_releases, ("pihole",))
+        self.assertEqual(profile.route_urls, ("https://pihole-${branch_slug}.dev.lab.petebeegle.com",))
+        paths = {(probe.service, probe.port, probe.path, probe.body_regex) for probe in profile.http_probes}
+        self.assertIn(("pihole-web", 80, "/admin/login", "Pi-hole"), paths)
+        # /api/info/login answers without a session and says whether FTL's DNS resolver is up.
+        self.assertIn(("pihole-web", 80, "/api/info/login", '"dns": ?true'), paths)
 
     def test_nexus_profile_checks_that_it_can_read_and_write_its_database(self) -> None:
         profile = verify.load_smoke_profile("nexus")
