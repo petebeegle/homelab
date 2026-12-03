@@ -16,7 +16,7 @@ from .profiles import render_profile_value
 BROWSER_DIR = Path("tests") / "browser"
 INSTALL_HINT = (
     "install the pinned Playwright package and browser first: "
-    "`npm --prefix tests/browser install --no-save --package-lock=false --ignore-scripts` "
+    "`npm --prefix tests/browser ci --ignore-scripts` "
     "then `npx --prefix tests/browser playwright install chromium` "
     "(Chromium also needs its OS libraries; see docs/runbooks/change-workflow.md)"
 )

@@ -155,7 +155,7 @@ jobs:
       - name: Install browser test dependencies
         if: needs.classify.outputs.browser == 'true'
         working-directory: tests/browser
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Remove leftovers for this PR
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -252,7 +252,7 @@ jobs:
           persist-credentials: false
       - name: Install browser test dependencies
         working-directory: tests/browser
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Apply the PR to development's platform, check it, restore main
         env:
           MERGE_SHA: ${{ steps.merge.outputs.sha }}

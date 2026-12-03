@@ -158,7 +158,7 @@ npm, Chromium (and its OS libraries), development DNS reachable, and the
 development certificate trusted:
 
 ```sh
-npm --prefix tests/browser install --no-save --package-lock=false
+npm --prefix tests/browser ci
 (cd tests/browser && npx playwright install chromium)
 npm --prefix tests/browser run test:unit
 python3 tools/development/verify_branch_deploy.py --app whoami --branch <branch> --slug <slug> --browser
