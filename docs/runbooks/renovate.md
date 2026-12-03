@@ -43,9 +43,8 @@ platform). Everything else, including major updates, production-only
 infrastructure, Terraform, workflows and Flux itself, stays manual.
 
 - **Renovate merges, not GitHub.** `platformAutomerge` is off, so Renovate merges
-  on a later run, and only when every check on the PR is green. GitHub
-  auto-merge would wait for the required checks only, and `dev-smoke` is not
-  one yet (#477).
+  on a later run, and only when every check on the PR is green, `dev-smoke`
+  among them (it is also a required check).
 - **One run a day.** Renovate runs at 01:00 UTC, so an update merges at the
   earliest on the run after its checks finish. The rule sets
   `rebaseWhen: conflicted`: rebasing a branch only because it is behind `main`

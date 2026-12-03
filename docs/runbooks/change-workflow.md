@@ -207,7 +207,9 @@ without printing their contents:
 ## Branch protection on `main`
 
 Repository ruleset `main-required-checks` (id `27289884`) requires
-`Verification / harness`, `Pre-commit` and `Flux render` to pass before a merge. All are pinned
+`Verification / harness`, `Pre-commit`, `Flux render` and `dev-smoke` to pass
+before a merge. `dev-smoke` passes a PR it has nothing to test ("not
+smoke-tested") and fails one it should have tested but could not. All are pinned
 to the GitHub Actions app (`integration_id` 15368), so no other app can report a
 passing status under those names. Branches need not be up to date and no
 approving review is required. The rule file at

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -242,6 +243,13 @@ class DevSmokeWorkflowTest(unittest.TestCase):
         self.assertIn("GITHUB_STEP_SUMMARY", block)
         self.assertIn("needs.smoke.result", block)
         self.assertIn("needs.classify.result", block)
+
+    def test_dev_smoke_is_a_required_check(self) -> None:
+        # The aggregator's job name is what the ruleset requires; renaming it would block every merge.
+        ruleset = json.loads((REPO_ROOT / ".github/rulesets/main-required-checks.json").read_text(encoding="utf-8"))
+        checks = ruleset["rules"][0]["parameters"]["required_status_checks"]
+        self.assertIn({"context": "dev-smoke", "integration_id": 15368}, checks)
+        self.assertRegex(jobs(read())["dev-smoke"], r"(?m)^    name: dev-smoke$")
 
     def report(self, **env: str) -> subprocess.CompletedProcess[str]:
         """Run the aggregator's script with the given job results and classifier outputs."""
