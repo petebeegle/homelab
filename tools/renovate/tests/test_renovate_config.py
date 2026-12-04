@@ -175,6 +175,19 @@ class McpServerTest(unittest.TestCase):
             with self.subTest(file=name):
                 self.assertEqual(found, pins)
 
+    def test_mcp_server_updates_wait_two_weeks_after_release(self) -> None:
+        # A new MCP server release runs inside every agent session; give the
+        # ecosystem two weeks to catch a bad or hijacked publish first.
+        for name in self.CONFIGS:
+            ages = [
+                rule.get("minimumReleaseAge")
+                for rule in config().get("packageRules", [])
+                if any(fnmatch.fnmatch(name, pattern) for pattern in rule.get("matchFileNames", []))
+                and "minimumReleaseAge" in rule
+            ]
+            with self.subTest(file=name):
+                self.assertEqual(ages, ["14 days"])
+
     def test_mcp_server_updates_are_never_automerged(self) -> None:
         for rule in config().get("packageRules", []):
             if rule.get("automerge"):
