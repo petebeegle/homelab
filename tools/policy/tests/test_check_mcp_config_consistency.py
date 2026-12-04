@@ -22,6 +22,10 @@ PINNED = {
 }
 
 
+KUBERNETES_CONFIG_ARGS = ["--config", ".mcp/kubernetes.toml"]
+DENY_SECRETS = 'denied_resources = [{ group = "", version = "v1", kind = "Secret" }]\n'
+
+
 class McpConfigConsistencyTest(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory(prefix="mcp-config-")
@@ -31,13 +35,32 @@ class McpConfigConsistencyTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
 
-    def write(self, packages: dict[str, str], *, codex_only: dict[str, str] | None = None, top_level: dict | None = None) -> None:
-        servers = {name: {"type": "stdio", "command": "npx", "args": ["-y", package]} for name, package in packages.items()}
+    def write(
+        self,
+        packages: dict[str, str],
+        *,
+        codex_only: dict[str, str] | None = None,
+        top_level: dict | None = None,
+        kubernetes_extra: list[str] | None = None,
+        kubernetes_toml: str | None = DENY_SECRETS,
+    ) -> None:
+        extra = KUBERNETES_CONFIG_ARGS if kubernetes_extra is None else kubernetes_extra
+
+        def args(name: str, package: str) -> list[str]:
+            return ["-y", package, *(extra if name == "kubernetes" else [])]
+
+        servers = {name: {"type": "stdio", "command": "npx", "args": args(name, package)} for name, package in packages.items()}
         mcp = {"mcpServers": servers, **(top_level or {})}
         (self.root / ".mcp.json").write_text(json.dumps(mcp, indent=2), encoding="utf-8")
         lines = []
         for name, package in {**packages, **(codex_only or {})}.items():
-            lines += [f"[mcp_servers.{name}]", 'command = "npx"', f'args = ["-y", "{package}"]', ""]
+            lines += [f"[mcp_servers.{name}]", 'command = "npx"', f"args = {json.dumps(args(name, package))}", ""]
+        config = self.root / ".mcp" / "kubernetes.toml"
+        config.parent.mkdir(exist_ok=True)
+        if kubernetes_toml is None:
+            config.unlink(missing_ok=True)
+        else:
+            config.write_text(kubernetes_toml, encoding="utf-8")
         (self.root / ".codex").mkdir(exist_ok=True)
         (self.root / ".codex" / "config.toml").write_text("\n".join(lines), encoding="utf-8")
 
@@ -49,6 +72,22 @@ class McpConfigConsistencyTest(unittest.TestCase):
         self.assertTrue(any(text in issue for issue in issues), f"expected an issue containing {text!r}, got {issues}")
 
     def test_accepts_pinned_matching_configs(self) -> None:
+        self.assertEqual(self.issues(), [])
+
+    def test_reports_a_kubernetes_server_without_a_config_file(self) -> None:
+        self.write(PINNED, kubernetes_extra=[])
+        self.assertReported("kubernetes: no --config file")
+
+    def test_reports_a_missing_kubernetes_config_file(self) -> None:
+        self.write(PINNED, kubernetes_toml=None)
+        self.assertReported("kubernetes: config file .mcp/kubernetes.toml does not exist")
+
+    def test_reports_a_kubernetes_config_that_does_not_deny_secrets(self) -> None:
+        self.write(PINNED, kubernetes_toml='denied_resources = [{ group = "", version = "v1", kind = "ConfigMap" }]\n')
+        self.assertReported("kubernetes: .mcp/kubernetes.toml must deny v1 Secret")
+
+    def test_accepts_a_config_flag_written_with_equals(self) -> None:
+        self.write(PINNED, kubernetes_extra=["--config=.mcp/kubernetes.toml"])
         self.assertEqual(self.issues(), [])
 
     def test_accepts_a_pinned_codex_only_server(self) -> None:

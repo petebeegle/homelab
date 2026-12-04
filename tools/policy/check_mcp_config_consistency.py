@@ -4,7 +4,8 @@
 The core servers must be configured identically for Claude Code (.mcp.json) and
 Codex (.codex/config.toml), every server must live where its client reads it,
 and every npx-launched package must be pinned to an exact version so a session
-never runs unreviewed code. Codex may carry extra servers (for example
+never runs unreviewed code. The Kubernetes server must load a config file that
+denies Secrets. Codex may carry extra servers (for example
 playwright) that .mcp.json lacks.
 """
 
@@ -60,7 +61,38 @@ def check(root: Path) -> CheckResult:
         for server, config in servers.items():
             for issue in unpinned(server, config):
                 result.add(f"{source}: {issue}")
+        if "kubernetes" in servers:
+            for issue in kubernetes_secrets_allowed(root, servers["kubernetes"]):
+                result.add(f"{source}: {issue}")
     return result
+
+
+def kubernetes_secrets_allowed(root: Path, config: dict[str, Any]) -> list[str]:
+    """The Kubernetes server must load a config file that denies Secrets, so no
+    tool, read or list, can return Secret values to an agent."""
+    path = option_value(config.get("args", []), "--config")
+    if path is None:
+        return ["kubernetes: no --config file; it must point at a file that denies v1 Secret"]
+    file = root / path
+    if not file.is_file():
+        return [f"kubernetes: config file {path} does not exist"]
+    denied = tomllib.loads(file.read_text(encoding="utf-8")).get("denied_resources", [])
+    if not any(
+        isinstance(entry, dict) and (entry.get("group"), entry.get("version"), entry.get("kind")) == ("", "v1", "Secret")
+        for entry in denied
+    ):
+        return [f"kubernetes: {path} must deny v1 Secret in denied_resources"]
+    return []
+
+
+def option_value(args: list[str], option: str) -> str | None:
+    iterator = iter(args)
+    for arg in iterator:
+        if arg == option:
+            return next(iterator, None)
+        if arg.startswith(option + "="):
+            return arg.split("=", 1)[1]
+    return None
 
 
 def unpinned(server: str, config: dict[str, Any]) -> list[str]:
