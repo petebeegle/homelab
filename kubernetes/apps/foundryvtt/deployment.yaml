@@ -27,7 +27,7 @@ spec:
         fsGroup: 421
       containers:
         - name: foundryvtt
-          image: felddy/foundryvtt:14.368
+          image: felddy/foundryvtt:14.371
           imagePullPolicy: IfNotPresent
           env:
             - name: FOUNDRY_ADMIN_KEY
