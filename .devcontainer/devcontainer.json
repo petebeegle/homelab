@@ -8,7 +8,7 @@
     "ghcr.io/petebeegle/devcontainer-features/flux:1": {
       "version": "2.9.6"
     },
-    "ghcr.io/devcontainers/features/terraform:1.4.1": {
+    "ghcr.io/devcontainers/features/terraform:1.5.1": {
       "terragrunt": "none"
     },
     "ghcr.io/petebeegle/devcontainer-features/talosctl:1": {},
