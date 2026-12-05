@@ -243,3 +243,22 @@ class FluxCliTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConfigMigrationTest(unittest.TestCase):
+    """Renovate logs "Config needs migrating" for deprecated options and rewrites them
+    in memory; keep both configs on current option names so the run log stays clean."""
+
+    def global_config(self) -> dict:
+        text = (REPO_ROOT / "kubernetes" / "apps" / "renovate" / "app.yaml").read_text(encoding="utf-8")
+        block = re.search(r"(?ms)^      config: \|\n(.*?)^    \S", text)
+        self.assertIsNotNone(block, "no inline Renovate config in the HelmRelease")
+        return json.loads(block.group(1))
+
+    def test_global_config_uses_base_branch_patterns(self) -> None:
+        global_config = self.global_config()
+        self.assertNotIn("baseBranches", global_config)
+        self.assertEqual(global_config.get("baseBranchPatterns"), ["main"])
+
+    def test_dependency_dashboard_uses_the_object_form(self) -> None:
+        self.assertEqual(config().get("dependencyDashboard"), {"enabled": True})
