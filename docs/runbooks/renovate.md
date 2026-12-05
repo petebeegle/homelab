@@ -91,6 +91,14 @@ must change alongside a version has to be something Renovate already updates.
 An existing Renovate PR picks up a fix on `main` only when it is rebased: tick
 its rebase checkbox, or let the next run recreate it.
 
+Don't re-run a failed job on a Renovate PR to make it green. GitHub counts only
+the newest run of each check, so the PR shows mergeable, but Renovate reads
+every check run on the commit. It sees the old failure, treats the branch as
+red, and never auto-merges. If an auto-merge PR stays open with every check
+green, look for an earlier failed run on its head commit
+(`gh api repos/petebeegle/homelab/commits/<sha>/check-runs`) and tick the rebase
+checkbox, which gives it a new commit with one run per check.
+
 ## Run It By Hand
 
 Renovate runs as a CronJob in the `renovate` namespace. To trigger a run now:
