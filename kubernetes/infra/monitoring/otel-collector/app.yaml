@@ -18,7 +18,7 @@ spec:
   chart:
     spec:
       chart: opentelemetry-collector
-      version: "0.156.2"
+      version: "0.184.3"
       sourceRef:
         kind: HelmRepository
         name: opentelemetry
@@ -53,8 +53,11 @@ spec:
         prometheus:
           endpoint: "0.0.0.0:8889"
           namespace: proxmox
-          resource_to_telemetry_conversion:
-            enabled: true
+          # Resource attributes (service.name, proxmox.cluster, proxmox.node, ...)
+          # become labels. Replaces resource_to_telemetry_conversion, which
+          # collector 0.166 rejects.
+          resource_constant_labels:
+            included: ["*"]
 
       service:
         pipelines:
