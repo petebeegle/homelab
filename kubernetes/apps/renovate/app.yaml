@@ -5,7 +5,7 @@ metadata:
   name: renovate
   labels:
     app.kubernetes.io/component: renovate
-    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce: restricted
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
@@ -43,6 +43,11 @@ spec:
         namespace: flux-system
   values:
     renovate:
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
       platform: "github"
       endpoint: "https://api.github.com/"
       existingSecret: renovate
@@ -58,3 +63,10 @@ spec:
     envFrom:
       - secretRef:
           name: renovate-secret-onepassword
+    # The image already runs as UID 12021; the namespace enforces `restricted`
+    # (tools/tests/test_renovate_pod_security.py).
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 12021
+      seccompProfile:
+        type: RuntimeDefault
