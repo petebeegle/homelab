@@ -62,7 +62,7 @@ S3 bucket on the NAS ([Terraform state](./runbooks/terraform-state.md)).
 | Secrets | 1Password operator | 1Password operator |
 | Identity | Authentik | None |
 | Monitoring | Alloy, Mimir, Loki, Grafana, Discord alerts, synthetic smoke tests, and the `public-heartbeat` workflow from outside | None. The `dev-heartbeat` workflow stands in |
-| Apps | homepage, pihole, whoami, jellyfin, immich, home-assistant, foundryvtt, valheim, access-broker, cloudflare-tunnels, renovate, synthetics, external routes | whoami, homepage, and the `dev-runner` account the CI runner acts as |
+| Apps | homepage, pihole, whoami, jellyfin, immich, home-assistant, foundryvtt, valheim, access-broker, cloudflare-tunnels, renovate, synthetics, external routes | whoami, homepage, and the `dev-runner` account the CI runner acts as. While a PR is checked, `dev-smoke` adds a short-lived branch copy of each smoke-tested app it changes ([change workflow](./runbooks/change-workflow.md)) |
 | CI | Actions Runner Controller and the `homelab-dev` runner, one ephemeral pod at a time, fenced off from production ([decisions](./decisions.md#changes-go-through-pull-requests-and-the-check-is-the-evidence)) | None; the production runner drives it from outside |
 
 ## How a change reaches production
@@ -137,11 +137,16 @@ flowchart LR
   LO --> GR
   GR --> DC["Discord alerts"]
   SY["Synthetic smoke CronJob<br/>Playwright against real routes"] -->|run summaries in pod logs| AL
+  PH["public-heartbeat workflow<br/>GitHub-hosted, from outside"] -->|public hosts via Cloudflare and the tunnel| P["Public routes"]
+  PH -->|a failed run| EM["GitHub email<br/>to the repo owner"]
 ```
 
 Production only. The synthetic smoke job writes a summary line per run; Grafana
-reads those from Loki and alerts on repeated failures. Development has none of
-this stack.
+reads those from Loki and alerts on repeated failures. Because all of that runs
+inside production, `public-heartbeat` checks the public hosts from outside and
+fails, which emails the repo owner, when production or the tunnel is down
+([from outside](./runbooks/synthetic-smoke-tests.md#from-outside)). Development
+has none of this stack.
 
 ## How the manifests are laid out
 
