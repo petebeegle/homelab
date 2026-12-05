@@ -198,6 +198,15 @@
       ],
       "automerge": true,
       "rebaseWhen": "conflicted"
+    },
+    {
+      "description": "MCP servers run inside every agent session: wait two weeks after a release so a bad or hijacked publish is caught first, and open no PR until a release qualifies.",
+      "matchFileNames": [
+        ".mcp.json",
+        ".codex/config.toml"
+      ],
+      "minimumReleaseAge": "14 days",
+      "internalChecksFilter": "strict"
     }
   ]
 }
