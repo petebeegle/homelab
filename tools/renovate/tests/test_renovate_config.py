@@ -254,6 +254,16 @@ class KubernetesVersionTest(unittest.TestCase):
                 disabled.update(rule.get("matchUpdateTypes", []))
         self.assertTrue({"major", "minor"} <= disabled, f"disabled update types: {sorted(disabled)}")
 
+    def test_the_patch_release_is_proposed_on_its_own(self) -> None:
+        # Renovate proposes only the newest version per major unless minor and
+        # patch are separated, so with minors disabled v1.35.x never got a PR.
+        separated = any(
+            rule.get("separateMinorPatch") is True
+            for rule in config().get("packageRules", [])
+            if self.DEP in rule.get("matchPackageNames", []) and "matchUpdateTypes" not in rule
+        )
+        self.assertTrue(separated, "kubernetes/kubernetes needs separateMinorPatch: true")
+
 
 class FluxCliTest(unittest.TestCase):
     DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"

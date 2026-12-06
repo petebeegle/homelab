@@ -125,6 +125,13 @@
   },
   "packageRules": [
     {
+      "description": "Propose the newest Kubernetes patch on its own; otherwise the only candidate is the newest minor, which the next rule disables.",
+      "matchPackageNames": [
+        "kubernetes/kubernetes"
+      ],
+      "separateMinorPatch": true
+    },
+    {
       "description": "Kubernetes patch releases only: a new minor needs a Talos release that supports it and moves with the Talos upgrade (docs/runbooks/upgrade-talos.md).",
       "matchPackageNames": [
         "kubernetes/kubernetes"
