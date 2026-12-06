@@ -142,8 +142,11 @@ used for the migration was removed in November 2026.
   and QEMU. With 47000 MiB workers, pve01 and pve02 sat at 2.5 and 3.1 GiB free
   from August 2026 and pve01 swapped. The workers are 36000 MiB because they
   needed at most 23 GiB (July 2026), about 13 GiB since, and about 22 GiB if one
-  worker has to carry the other's pods. `tools/terraform/tests/test_proxmox_memory_budget.py`
-  holds every host to the reserve and lists the hosts still over it.
+  worker has to carry the other's pods. The pve03 worker (VM 162) is 24000 MiB:
+  its guest peaked at 5.6 GiB over the 90 days to December 2026, and at 32000
+  MiB it was allocated more than the 31982 MiB host has.
+  `tools/terraform/tests/test_proxmox_memory_budget.py` holds every host to the
+  reserve.
 
 ## Terraform state lives in S3 on the NAS
 

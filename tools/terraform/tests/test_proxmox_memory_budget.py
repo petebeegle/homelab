@@ -21,9 +21,7 @@ RESERVE_MIB = 7 * 1024
 
 # Hosts known to be over budget, each with the reason it is still allowed. Remove an entry when
 # the host is fixed; the test fails if an entry is no longer needed.
-KNOWN_OVER_BUDGET = {
-    "pve03": "VM 162 is allocated 32000 MiB on a 31982 MiB host; not resized yet",
-}
+KNOWN_OVER_BUDGET: dict[str, str] = {}
 
 
 def nodes(root: str) -> list[dict[str, str]]:
