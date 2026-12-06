@@ -64,6 +64,13 @@ Apply only after the dry run is clean:
 talosctl upgrade-k8s --to <X.Y.Z>
 ```
 
+Renovate opens patch-release PRs for `kubernetes_version` in
+`terraform/{development,production}/variables.tf`. Minor releases wait for a
+Talos release that supports them. Upgrade development, then production, with
+`upgrade-k8s` as above. Only then merge the PR and run `terraform apply`, which
+writes the images the nodes already run. Applying first would roll the new
+images without the checks and node-by-node order that `upgrade-k8s` gives.
+
 ## Post-Upgrade Verification
 
 ```bash

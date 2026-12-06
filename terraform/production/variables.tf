@@ -87,7 +87,9 @@ variable "talos_version" {
 variable "kubernetes_version" {
   description = "Pins the Talos-generated Kubernetes component images so provider defaults cannot jump ahead of the selected Talos version"
   type        = string
-  default     = "v1.35.0"
+  # Matches the nodes; Renovate offers patch releases. Run talosctl upgrade-k8s before
+  # applying (docs/runbooks/upgrade-talos.md).
+  default = "v1.35.0"
 }
 
 variable "kubeconfig_output_path" {
