@@ -147,6 +147,14 @@ used for the migration was removed in November 2026.
   MiB it was allocated more than the 31982 MiB host has.
   `tools/terraform/tests/test_proxmox_memory_budget.py` holds every host to the
   reserve.
+- Kubernetes is upgraded by changing `kubernetes_version` in Terraform and
+  applying it, not with `talosctl upgrade-k8s`. That command also re-applies
+  Talos's bootstrap manifests, and those include a Cilium rendered at bootstrap
+  (`terraform/modules/talos-bootstrap/network.tf`) that is not the Cilium Flux
+  runs. In December 2026 its dry run would have turned Hubble off, changed the
+  `cilium` DaemonSet's pod template, and stripped the Helm and Flux ownership
+  metadata from every Cilium object and the `flux-system` namespace. Changing
+  the machine config updates only the kubelet and control-plane images.
 
 ## Terraform state lives in S3 on the NAS
 
