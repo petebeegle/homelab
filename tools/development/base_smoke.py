@@ -354,7 +354,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="with --recover-stale: how old the stamp must be (0 = restore now, for the job's own cleanup)")
     p.add_argument("--pr", type=int)
     p.add_argument("--sha", help="the merge commit of the PR onto main that base-smoke/pr-<N> points at")
-    p.add_argument("--head-dir", type=Path, help="checkout of the PR head (rendered as data only)")
+    p.add_argument("--head-dir", type=Path,
+                   help="checkout of the PR merged onto main, at --sha (rendered as data only; not the PR head)")
     p.add_argument("--base-dir", type=Path, default=Path("."), help="checkout of main (the tools that run)")
     a = p.parse_args(argv)
     install_signal_handlers()
@@ -362,6 +363,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return recover_stale(a.kubeconfig, max_age_s=a.max_age_seconds)
     if a.pr is None or not a.sha or a.head_dir is None:
         p.error("--pr, --sha and --head-dir are required unless --recover-stale")
+    head = subprocess.run(["git", "-C", str(a.head_dir), "rev-parse", "HEAD"], capture_output=True, text=True)
+    if head.returncode != 0 or head.stdout.strip() != a.sha:
+        # A PR head behind main would bring back whatever main has since removed.
+        p.error(f"--head-dir must be checked out at --sha {a.sha} (the PR merged onto main), "
+                f"not {head.stdout.strip() or 'a non-git directory'}")
     return run(Config(a.kubeconfig, a.pr, a.sha, a.head_dir, a.base_dir, step_summary=step_summary_path()))
 
 
