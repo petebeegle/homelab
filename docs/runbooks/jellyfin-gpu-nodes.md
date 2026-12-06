@@ -60,8 +60,14 @@ Production rollout should be one worker at a time. Do not rely on generated Talo
 
 ```sh
 NODE=$(kubectl get node -l homelab.petebeegle.com/vm-id=160 -o jsonpath='{.items[0].metadata.name}')
-kubectl drain "$NODE" --ignore-daemonsets --delete-emptydir-data
+kubectl cordon "$NODE"
 ```
+
+Cordon rather than drain. Talos drains the node itself when the VM shuts down.
+Either way the drain stops at a pod with a zero-eviction PodDisruptionBudget, such
+as the single-instance immich database, and `local-path` pods cannot move. See
+the Talos table in [troubleshooting](../troubleshooting.md#talos). Uncordon as
+soon as the node is Ready, so those pods can start again.
 
 Apply the Terraform change, then fully stop and start the VM through Proxmox if the PCI device was added while the VM was running. A guest-only reboot may not be enough for new PCI passthrough hardware. After the node returns:
 
