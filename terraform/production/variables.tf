@@ -75,7 +75,7 @@ variable "nodes" {
       address      = "192.168.30.162"
       node         = "pve03"
       vm_id        = 162
-      memory       = 32000
+      memory       = 24000
       cores        = 4
       machine_type = "worker"
       disk_size    = 90
