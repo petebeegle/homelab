@@ -22,23 +22,23 @@ terraform {
     // https://registry.terraform.io/providers/bpg/proxmox/0.97.1/docs
     proxmox = {
       source  = "bpg/proxmox"
-      version = "0.111.1"
+      version = "0.125.1"
     }
     // https://registry.terraform.io/providers/hashicorp/helm/3.1.1/docs
     helm = {
       source  = "hashicorp/helm"
-      version = "3.2.0"
+      version = "3.3.0"
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
-      version = "3.1.0"
+      version = "3.6.0"
     }
     // Used only by ../modules/*, declared here too so Renovate updates this
     // directory's .terraform.lock.hcl when it bumps them (docs/runbooks/renovate.md).
     // Keep the versions equal to the modules' (tools/renovate/tests enforce it).
     talos = {
       source  = "siderolabs/talos"
-      version = "0.11.0"
+      version = "0.12.0"
     }
     local = {
       source  = "hashicorp/local"
