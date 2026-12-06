@@ -49,7 +49,7 @@ spec:
           - name: runner
             # Built by .github/workflows/runner-image.yml; uid 1002 matches its runner user.
             # Pinned by digest; Renovate proposes the new digest when `latest` moves.
-            image: ghcr.io/petebeegle/homelab-dev-runner:latest@sha256:0bd5a04041b7a368b680f90eec1f2d925961e79b5df0b3daba1359400da43edd
+            image: ghcr.io/petebeegle/homelab-dev-runner:latest@sha256:d347854da7e2e04a4d0ae0be18435f4e3d7fcdf6cbd94e3895c09a8770f25eca
             imagePullPolicy: IfNotPresent
             command: ["/home/runner/run.sh"]
             env:
