@@ -4,7 +4,7 @@ scope:
   - home-assistant
   - authentik
   - sso
-last_verified: 2026-11-28
+last_verified: 2026-12-06
 ---
 
 # Home Assistant
@@ -99,9 +99,25 @@ camera as daylight changes. This behavior is Git-owned in
 tuning values are UI-owned helpers.
 
 It depends on the Elgato Facecam 4K having fixed exposure. In Elgato Camera Hub,
-turn auto exposure off (ISO 7244 at the current shutter speed was right with the
-curtain open), fix the white balance, and turn HDR off. With auto exposure on,
-the camera brightens the picture when the room darkens and blows out the face.
+turn auto exposure off, fix the white balance, and turn HDR off. With auto
+exposure on, the camera brightens the picture when the room darkens and blows
+out the face. Lock the exposure for the brightest daylight the desk gets: the
+lights can only add light, so on a sunny day nothing can darken a face the
+camera already overexposes. ISO 7244 blew out the window side on a sunny day;
+ISO 3758 at the current shutter speed is right.
+
+Physical setup:
+
+- `light.elgato_key_light_air_ambient` is on the user's left, the same side as
+  the window.
+- `light.elgato_key_light_air_camera` is on the user's right, raised above head
+  height and tilted down at the face. Lower, it reflects in the glasses
+  whenever the user faces the camera.
+- The Elgatos' color temperature matches the camera's locked white balance.
+  Change both together, or the face turns orange or blue on camera.
+
+To tell the panels apart, switch one off in Home Assistant and watch which
+panel goes dark.
 
 How it works:
 
@@ -136,23 +152,44 @@ None of the helpers set `initial:`, so the values tuned in the UI survive
 restarts. On first deploy the switch is off and the sliders sit at their
 minimums, so nothing acts until the user tunes and enables it.
 
-Tuning (Auto off throughout steps 1–3; after each light change, wait for the next
-`sensor.office_desk_illuminance` report, up to about 5 minutes):
+Current tuning (verified 2026-12-06 with camera snapshots in daylight and at
+night):
+
+| Helper | Value |
+|---|---|
+| Desk Face Light Auto | on |
+| Desk Face Light Elgato Spill | 0.5 |
+| Desk Face Light Dark Lux | 0 |
+| Desk Face Light Bright Lux | 25 |
+| Desk Face Light Max Brightness | 6 |
+| Desk Face Light Min Brightness | 5 |
+| Desk Face Light Camera Ratio | 200 |
+
+These give Ambient 5% and Camera 10% in daylight, and Ambient 6% and Camera
+12% at night or with the curtain closed. The ratio is 200 because the window
+and the Ambient light both light the user's left side. With one ratio for day
+and night, night stays balanced within about 10 points.
+
+Tuning (Auto off throughout steps 1–3; after each light change, wait for the
+next report from the raw sensor, up to about 5 minutes). Read the raw sensor
+**Office Desk Illuminance** (`sensor.office_desk_illuminance`), not Desk Face
+Light Ambient Lux, which is the automation's own corrected value:
 
 1. Disable or delete any other automation that sets these lights' brightness,
    so two automations do not fight.
-2. Measure the spill: with the curtain fixed, read `sensor.office_desk_illuminance`
-   with both Elgatos off, then with both at 50%. Set **Desk Face Light Elgato
-   Spill** to the difference divided by 100.
-3. With both Elgatos **off**, read `sensor.office_desk_illuminance` with the
-   curtain closed and fully open, and set dark and bright lux to those readings.
-   Start with max 30%, min 5%, and a camera ratio of 100%. Then turn the switch on.
-4. Take a camera snapshot at full daylight, at partial daylight, and with the
-   curtain closed. Compare face brightness and left/right balance. Raise max if
-   the curtain-closed face is darker than the daylight face, lower min if the
-   daylight face is too bright, and adjust the ratio to even out the sides.
-   If the lights pulse up and down every few minutes, the spill value is too
-   low.
+2. Measure the spill: curtain closed, both Elgatos off, read the sensor (A).
+   Both Elgatos at 50%, read it again (B). Set **Desk Face Light Elgato Spill**
+   to (B − A) ÷ 100. Re-measure after moving either light.
+3. With both Elgatos **off**, read the sensor with the curtain closed and with it
+   fully open, and set dark and bright lux to those readings. The lux sliders
+   step by 5, so round. Readings taken with the lights on include their glow
+   and make the automation think the room is darker than it is.
+4. Turn the switch on and take a camera snapshot in daylight and one at night.
+   Min sets the daylight level and Max the night level. Camera Ratio above 100
+   makes the Camera light brighter than the Ambient light. Slider changes apply
+   straight away. If the lights pulse up and down every few minutes, the spill
+   value is too low; if they sit at Max in daylight, it is too high or the
+   lux readings included the lights.
 
 Behavior tests boot the pinned Home Assistant image in Docker against the real
 package. Run them by hand when changing it; they are excluded from the CI
