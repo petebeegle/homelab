@@ -125,6 +125,13 @@
   },
   "packageRules": [
     {
+      "description": "Gateway API CRDs stay within the version Cilium is built against (sigs.k8s.io/gateway-api in Cilium's go.mod: v1.6 for Cilium 1.20). Raise this with the Cilium chart.",
+      "matchPackageNames": [
+        "kubernetes-sigs/gateway-api"
+      ],
+      "allowedVersions": "<1.7.0"
+    },
+    {
       "description": "Propose the newest Kubernetes patch on its own; otherwise the only candidate is the newest minor, which the next rule disables.",
       "matchPackageNames": [
         "kubernetes/kubernetes"
