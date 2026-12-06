@@ -55,6 +55,11 @@ rules:
   - apiGroups: [""]
     resources: ["pods/attach"]
     verbs: ["get", "create"]
+  # A smoke profile's secretRefs are checked through their OnePasswordItem: a vault path and
+  # a sync status, never the secret values.
+  - apiGroups: ["onepassword.com"]
+    resources: ["onepassworditems"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: ["gateway.networking.k8s.io"]
     resources: ["httproutes"]
     verbs: ["get", "list", "watch"]
