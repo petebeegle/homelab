@@ -86,6 +86,7 @@ talosctl -n <NODE_IP> image ls --namespace system
 | Certificate IP errors | A subnet conflict with the pod CIDR `10.244.0.0/16` or service CIDR `10.96.0.0/12` |
 | Talos API unreachable on a worker | Workers cannot forward; target a control-plane IP directly |
 | etcd membership looks wrong | Compare the expected control-plane count with `etcd members` |
+| A VM `terraform apply` or reboot hangs; `talosctl get machinestatus` says `shutting down` and `dmesg` stops at `cordonAndDrainNode` | Talos drains the node before it powers off, and a pod whose PodDisruptionBudget allows 0 evictions blocks that drain. On the iGPU workers that is the single-instance `immich-postgres` (`immich-postgres-primary`). Delete the pod (`kubectl -n immich delete pod immich-postgres-1`). Its PVC is `local-path`, as is Jellyfin's `/config`, so neither pod can run anywhere else: it stays Pending until its own node is back. Uncordon as soon as the node is Ready. |
 
 Upgrades: [upgrade-talos](./runbooks/upgrade-talos.md).
 
