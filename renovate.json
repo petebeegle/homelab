@@ -59,6 +59,18 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
+        "/(?:^|/)terraform/(?:production|development)/variables\\.tf$/"
+      ],
+      "matchStrings": [
+        "variable \"kubernetes_version\" \\{[^}]*?default\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "kubernetes/kubernetes",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
         "/(?:^|/)terraform/modules/talos-bootstrap/network.tf$/"
       ],
       "matchStrings": [
@@ -112,6 +124,17 @@
     ]
   },
   "packageRules": [
+    {
+      "description": "Kubernetes patch releases only: a new minor needs a Talos release that supports it and moves with the Talos upgrade (docs/runbooks/upgrade-talos.md).",
+      "matchPackageNames": [
+        "kubernetes/kubernetes"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
+    },
     {
       "groupName": "fluxcd",
       "matchFileNames": [

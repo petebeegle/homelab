@@ -212,6 +212,49 @@ class TalosVersionTest(unittest.TestCase):
         self.assertEqual(production, development)
 
 
+class KubernetesVersionTest(unittest.TestCase):
+    """kubernetes_version pins the control-plane and kubelet images. Without a manager
+    it sat at v1.35.0 while Flux 2.10 (#507) began requiring v1.35.2."""
+
+    DEP = "kubernetes/kubernetes"
+
+    def variables(self, root: str) -> str:
+        return (REPO_ROOT / "terraform" / root / "variables.tf").read_text(encoding="utf-8")
+
+    def default(self, root: str) -> str | None:
+        block = self.variables(root).split('variable "kubernetes_version" {', 1)[1].split("\n}", 1)[0]
+        match = re.search(r'default\s*=\s*"([^"]+)"', block)
+        return match.group(1) if match else None
+
+    def test_both_clusters_pin_the_same_kubernetes_version_in_git(self) -> None:
+        production, development = self.default("production"), self.default("development")
+        self.assertRegex(production or "", r"^v\d+\.\d+\.\d+$")
+        self.assertEqual(production, development)
+
+    def test_renovate_reads_the_pinned_kubernetes_version_in_both_clusters(self) -> None:
+        for root in ("production", "development"):
+            name = f"terraform/{root}/variables.tf"
+            found = {
+                match.group("currentValue")
+                for manager in config().get("customManagers", [])
+                if manager.get("depNameTemplate") == self.DEP
+                and any(python_regex(p).search(name) for p in manager["managerFilePatterns"])
+                for string in manager["matchStrings"]
+                for match in python_regex(string).finditer(self.variables(root))
+            }
+            with self.subTest(root=root):
+                self.assertEqual(found, {self.default(root)})
+
+    def test_renovate_offers_only_patch_releases(self) -> None:
+        # A new minor needs a Talos release that supports it, so it moves with the
+        # Talos upgrade (docs/runbooks/upgrade-talos.md), not on its own.
+        disabled = set()
+        for rule in config().get("packageRules", []):
+            if self.DEP in rule.get("matchPackageNames", []) and rule.get("enabled") is False:
+                disabled.update(rule.get("matchUpdateTypes", []))
+        self.assertTrue({"major", "minor"} <= disabled, f"disabled update types: {sorted(disabled)}")
+
+
 class FluxCliTest(unittest.TestCase):
     DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 
