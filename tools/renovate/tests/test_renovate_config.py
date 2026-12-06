@@ -151,6 +151,21 @@ class CustomManagerTest(unittest.TestCase):
                     )
 
 
+class TerraformDocsTest(unittest.TestCase):
+    def test_every_manager_that_edits_terraform_regenerates_the_docs(self) -> None:
+        # terraform-docs renders variable defaults into README.md, so a regex
+        # manager bumping kubernetes_version failed pre-commit (#623).
+        docs_managers = set()
+        for rule in config().get("packageRules", []):
+            commands = rule.get("postUpgradeTasks", {}).get("commands", [])
+            if any("update-terraform-docs" in c for c in commands):
+                docs_managers.update(rule.get("matchManagers", []))
+        for manager in config().get("customManagers", []):
+            if any("terraform/" in p for p in manager["managerFilePatterns"]):
+                with self.subTest(dep=manager.get("depNameTemplate") or manager["matchStrings"][0][:40]):
+                    self.assertIn("custom.regex", docs_managers)
+
+
 class McpServerTest(unittest.TestCase):
     """MCP servers run through npx at a pinned version (tools/policy/check_mcp_config_consistency.py);
     a regex manager must see each pin, or it stays at its first version for good."""

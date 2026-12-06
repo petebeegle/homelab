@@ -175,9 +175,10 @@
       ]
     },
     {
-      "description": "Regenerate Terraform docs after Terraform dependency updates",
+      "description": "Regenerate Terraform docs after any update under terraform/: terraform-docs renders variable defaults, which the regex managers bump",
       "matchManagers": [
-        "terraform"
+        "terraform",
+        "custom.regex"
       ],
       "matchFileNames": [
         "terraform/**"
