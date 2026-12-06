@@ -380,3 +380,51 @@ class RecoverStaleTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HeadDirMustBeTheMergeTest(unittest.TestCase):
+    """--head-dir is what the test applies to development, so it must be the PR merged onto
+    main (--sha), not the PR head: a PR branch behind main would bring back whatever main has
+    since removed (it once resurrected a deleted SOPS decryption secret and stalled every child)."""
+
+    def git(self, *args: str, cwd: Path) -> str:
+        import subprocess
+
+        return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+    def checkout(self, root: Path) -> str:
+        root.mkdir()
+        self.git("init", "-q", cwd=root)
+        (root / "f").write_text("x", encoding="utf-8")
+        self.git("add", "f", cwd=root)
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c", cwd=root)
+        return self.git("rev-parse", "HEAD", cwd=root)
+
+    def test_refuses_a_head_dir_not_at_the_merge_sha(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            head = Path(tmp) / "pr"
+            self.checkout(head)
+            ran = []
+            original = base_smoke.run
+            base_smoke.run = lambda config: ran.append(config) or 0
+            try:
+                with self.assertRaises(SystemExit) as stop:
+                    base_smoke.main(["--kubeconfig", "k", "--pr", "1", "--sha", "0" * 40, "--head-dir", str(head)])
+            finally:
+                base_smoke.run = original
+            self.assertNotEqual(stop.exception.code, 0)
+            self.assertEqual(ran, [], "it must stop before touching development")
+
+    def test_accepts_a_head_dir_at_the_merge_sha(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            head = Path(tmp) / "pr"
+            sha = self.checkout(head)
+            ran = []
+            original = base_smoke.run
+            base_smoke.run = lambda config: ran.append(config) or 0
+            try:
+                code = base_smoke.main(["--kubeconfig", "k", "--pr", "1", "--sha", sha, "--head-dir", str(head)])
+            finally:
+                base_smoke.run = original
+            self.assertEqual(code, 0)
+            self.assertEqual(len(ran), 1)
