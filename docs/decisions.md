@@ -136,6 +136,14 @@ used for the migration was removed in November 2026.
 - The Proxmox hosts are Proxmox VE 9 on Debian Trixie. They use the
   no-subscription repository because they have no enterprise subscription. That
   is a homelab choice, not a general production recommendation.
+- VM memory is sized so each host keeps at least 7 GiB unallocated. A VM never
+  gives memory back: the guest fills what it is given with page cache, so the
+  host ends up holding every VM's full allocation, plus about 3.7 GiB for itself
+  and QEMU. With 47000 MiB workers, pve01 and pve02 sat at 2.5 and 3.1 GiB free
+  from August 2026 and pve01 swapped. The workers are 36000 MiB because they
+  needed at most 23 GiB (July 2026), about 13 GiB since, and about 22 GiB if one
+  worker has to carry the other's pods. `tools/terraform/tests/test_proxmox_memory_budget.py`
+  holds every host to the reserve and lists the hosts still over it.
 
 ## Terraform state lives in S3 on the NAS
 

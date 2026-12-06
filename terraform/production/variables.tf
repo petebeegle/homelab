@@ -31,6 +31,56 @@ variable "nodes" {
     machine_type = string
     disk_size    = number
   }))
+  # Not secret, so it lives here rather than in the ignored terraform.tfvars, which must not set
+  # nodes (a tfvars value overrides this default). The 36000 MiB workers leave pve01 and pve02
+  # headroom; see docs/decisions.md and tools/terraform/tests/test_proxmox_memory_budget.py.
+  default = [
+    {
+      address      = "192.168.30.150"
+      node         = "pve01"
+      vm_id        = 150
+      memory       = 16000
+      cores        = 4
+      machine_type = "controlplane"
+      disk_size    = 40
+    },
+    {
+      address      = "192.168.30.151"
+      node         = "pve02"
+      vm_id        = 151
+      memory       = 16000
+      cores        = 4
+      machine_type = "controlplane"
+      disk_size    = 40
+    },
+    {
+      address      = "192.168.30.160"
+      node         = "pve01"
+      vm_id        = 160
+      memory       = 36000
+      cores        = 20
+      machine_type = "worker"
+      disk_size    = 40
+    },
+    {
+      address      = "192.168.30.161"
+      node         = "pve02"
+      vm_id        = 161
+      memory       = 36000
+      cores        = 16
+      machine_type = "worker"
+      disk_size    = 90
+    },
+    {
+      address      = "192.168.30.162"
+      node         = "pve03"
+      vm_id        = 162
+      memory       = 32000
+      cores        = 4
+      machine_type = "worker"
+      disk_size    = 90
+    }
+  ]
 
   validation {
     condition = alltrue([

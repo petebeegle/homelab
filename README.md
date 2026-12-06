@@ -29,6 +29,8 @@ github_token = "github_pat_qqq"
 github_user = "urnamehere"
 ```
 
+The VMs themselves (`nodes`) are not secret and are the default in each root's `variables.tf`. Keep `nodes` out of the production tfvars: a tfvars value overrides that default, so a stale copy would silently undo a resize made in Git.
+
 For the development cluster, copy the shared non-node values into `terraform/development/terraform.tfvars`. Keep `nodes` out of the development tfvars unless you intentionally override the single-node default documented in [Development Cluster](./docs/runbooks/development-cluster.md).
 
 Terraform roots assume their ignored `terraform.tfvars` files contain local credentials and any site-specific overrides. If a tfvars file is missing, create it from your local secret source; do not commit these files.
