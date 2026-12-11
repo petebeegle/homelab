@@ -6,7 +6,7 @@
   "features": {
     "ghcr.io/petebeegle/devcontainer-features/cilium:1": {},
     "ghcr.io/petebeegle/devcontainer-features/flux:1": {
-      "version": "2.9.6"
+      "version": "2.10.2"
     },
     "ghcr.io/devcontainers/features/terraform:1.5.1": {
       "terragrunt": "none"
