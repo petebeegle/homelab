@@ -6,6 +6,8 @@ runner, so the two cannot drift. Two things change:
 
 - docker-in-docker is dropped: it needs a privileged pod, and the dev box namespace enforces
   Pod Security `baseline`.
+- the pre-commit feature is dropped: it installs the newest pipx, which refuses to use the
+  shared /usr/local/py-utils it sets up. tools/devbox/Dockerfile installs a pinned pre-commit.
 - lifecycle commands and forwarded ports are dropped: the pod runs tools/devbox/entrypoint.sh
   instead, and `devcontainer build` does not run them anyway.
 
@@ -22,7 +24,7 @@ from pathlib import Path
 
 
 OUTPUT_NAME = "devcontainer.devbox.json"
-DROPPED_FEATURES = ("docker-in-docker",)
+DROPPED_FEATURES = ("docker-in-docker", "features/pre-commit")
 DROPPED_KEYS = ("postCreateCommand", "postStartCommand", "postAttachCommand", "forwardPorts")
 
 

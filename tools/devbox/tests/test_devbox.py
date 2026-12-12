@@ -52,11 +52,15 @@ class RenderDevcontainerTest(unittest.TestCase):
         text = '{\n  // a comment\n  "a": "http://x/y", /* block */ "b": [1, 2,],\n}\n'
         self.assertEqual(self.render.loads_jsonc(text), {"a": "http://x/y", "b": [1, 2]})
 
-    def test_drops_docker_in_docker_and_keeps_every_other_feature(self) -> None:
+    def test_drops_docker_in_docker_and_pre_commit_and_keeps_every_other_feature(self) -> None:
         source = self.render.loads_jsonc(read(DEVCONTAINER))
         rendered = self.render.devbox_config(source)
-        self.assertFalse(any("docker-in-docker" in ref for ref in rendered["features"]))
-        expected = {ref: opts for ref, opts in source["features"].items() if "docker-in-docker" not in ref}
+        dropped = ("docker-in-docker", "features/pre-commit")
+        for name in dropped:
+            self.assertFalse(any(name in ref for ref in rendered["features"]), name)
+        expected = {
+            ref: opts for ref, opts in source["features"].items() if not any(name in ref for name in dropped)
+        }
         self.assertEqual(rendered["features"], expected)
         self.assertEqual(rendered["build"], source["build"])
 
@@ -86,6 +90,14 @@ class ImageTest(unittest.TestCase):
         self.assertRegex(text, r"(?m)^ARG CLAUDE_CODE_VERSION=\d+\.\d+\.\d+$")
         self.assertIn("@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}", text)
         self.assertRegex(text, r"(?m)^ENV DISABLE_AUTOUPDATER=1$")
+
+    def test_installs_a_pinned_pre_commit_in_place_of_the_feature(self) -> None:
+        # The pre-commit feature installs the newest pipx, which refuses its own shared
+        # /usr/local/py-utils, so the image installs pre-commit itself.
+        text = read(DOCKERFILE)
+        self.assertRegex(text, r"(?m)^ARG PRE_COMMIT_VERSION=\d+\.\d+\.\d+$")
+        self.assertIn("pre-commit==${PRE_COMMIT_VERSION}", text)
+        self.assertIn("pre-commit --version", read(WORKFLOW))
 
     def test_runs_as_a_non_root_user(self) -> None:
         users = re.findall(r"(?m)^USER (\S+)\s*$", read(DOCKERFILE))

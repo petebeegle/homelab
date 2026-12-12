@@ -62,7 +62,7 @@ jobs:
       - name: Smoke the image
         run: >-
           docker run --rm --entrypoint bash homelab-devbox:ci -lc
-          'claude --version && kubectl version --client && flux --version && talosctl version --client
+          'claude --version && pre-commit --version && kubectl version --client && flux --version && talosctl version --client
           && terraform version && python3 --version && node --version && tmux -V
           && test -d /ms-playwright && test -d /opt/devbox/home-seed && test "$(id -u)" != 0'
 

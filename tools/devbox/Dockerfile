@@ -1,5 +1,5 @@
 # The dev box image: the repo's devcontainer (built by `devcontainer build` from the config that
-# tools/devbox/render_devcontainer.py renders, docker-in-docker removed) plus what an always-on,
+# tools/devbox/render_devcontainer.py renders, docker-in-docker and pre-commit removed) plus what an always-on,
 # unattended pod needs: Claude Code for Remote Control, Chromium for the browser smoke tests,
 # tmux, and the entrypoint. Built by .github/workflows/devbox-image.yml on GitHub-hosted runners.
 ARG BASE_IMAGE=homelab-devcontainer:ci
@@ -9,6 +9,8 @@ FROM ${BASE_IMAGE}
 ARG CLAUDE_CODE_VERSION=2.1.341
 # Must match tests/browser/package.json (tools/devbox/tests/test_devbox.py enforces it).
 ARG PLAYWRIGHT_VERSION=1.56.1
+# In place of the devcontainer's pre-commit feature, which render_devcontainer.py drops.
+ARG PRE_COMMIT_VERSION=4.7.0
 
 USER root
 
@@ -17,6 +19,12 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tmux \
     && rm -rf /var/lib/apt/lists/*
+
+# uv comes from the devcontainer's astral.sh-uv feature.
+RUN UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_DIR=/opt/uv-python \
+        uv tool install "pre-commit==${PRE_COMMIT_VERSION}" \
+    && chmod -R a+rX /opt/uv-tools \
+    && if [ -d /opt/uv-python ]; then chmod -R a+rX /opt/uv-python; fi
 
 RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
     && npx -y "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium \
