@@ -99,6 +99,15 @@ class ImageTest(unittest.TestCase):
         self.assertIn("pre-commit==${PRE_COMMIT_VERSION}", text)
         self.assertIn("pre-commit --version", read(WORKFLOW))
 
+    def test_takes_chromium_from_the_playwright_image_not_its_cdn(self) -> None:
+        # The CDN download stalled a build for over half an hour; the runner image already uses
+        # this image, so the browsers come from the same place.
+        text = read(DOCKERFILE)
+        self.assertRegex(text, r"(?m)^FROM mcr\.microsoft\.com/playwright:v\$\{PLAYWRIGHT_VERSION\}-noble AS playwright$")
+        self.assertIn("COPY --from=playwright /ms-playwright /ms-playwright", text)
+        self.assertNotRegex(text, r"playwright@\$\{PLAYWRIGHT_VERSION\}\" install (--with-deps )?chromium")
+        self.assertRegex(read(WORKFLOW), r"(?m)^    timeout-minutes: \d+$")
+
     def test_runs_as_a_non_root_user(self) -> None:
         users = re.findall(r"(?m)^USER (\S+)\s*$", read(DOCKERFILE))
         self.assertTrue(users)
