@@ -73,13 +73,13 @@ class TracingPolicyTest(unittest.TestCase):
 
     def test_watches_credentials_escapes_and_privilege_changes(self) -> None:
         for hook in ("security_file_permission", "security_bprm_check", "sys_setuid", "sys_setgid", "sys_ptrace"):
-            self.assertRegex(self.policy, rf'(?m)^  - call: "{hook}"$')
+            self.assertRegex(self.policy, rf'(?m)^    - call: "?{hook}"?$')
         for path in ("/home/vscode/.kube/config", "/home/vscode/.talos/", "/var/run/secrets/kubernetes.io/"):
-            self.assertIn(f'"{path}"', self.policy)
+            self.assertRegex(self.policy, rf'(?m)^\s+- "?{re.escape(path)}"?$')
         for binary in ("/nsenter", "/unshare", "/mount", "/sudo", "/insmod"):
-            self.assertIn(f'"{binary}"', self.policy)
+            self.assertRegex(self.policy, rf'(?m)^\s+- "?{re.escape(binary)}"?$')
         # The development kubeconfig is the box's job; reading it is not an event.
-        self.assertNotRegex(self.policy, r'(?m)^\s+- "/var/run/dev-cluster')
+        self.assertNotRegex(self.policy, r'(?m)^\s+- "?/var/run/dev-cluster')
 
 
 class DevboxAlertsTest(unittest.TestCase):
