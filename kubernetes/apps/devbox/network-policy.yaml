@@ -1,0 +1,71 @@
+---
+# The dev box runs Claude Code (Remote Control and the model API), clones and pushes to GitHub,
+# installs packages, renders pages in Chromium and drives the development cluster. It runs in
+# production, so, like the CI runner, it may reach only DNS, Anthropic, GitHub, the package
+# registries, and development's API server and internal gateway: nothing in production, the
+# NAS, or the rest of the internet. Nothing connects in: Remote Control dials out.
+# Development addresses are hardcoded because cluster-vars holds production's here.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: devbox-egress
+  namespace: devbox
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    egress: true
+    ingress: true
+  egress:
+    # DNS through Cilium's proxy, so the toFQDNs rules below can match.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    # Claude Code: sign-in, the model API, Remote Control, MCP and its own downloads.
+    - toFQDNs:
+        - matchName: "api.anthropic.com"
+        - matchName: "claude.ai"
+        - matchName: "claude.com"
+        - matchName: "platform.claude.com"
+        - matchName: "code.claude.com"
+        - matchName: "downloads.claude.ai"
+        - matchName: "mcp-proxy.anthropic.com"
+        - matchPattern: "*.frame.claudeusercontent.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # GitHub (git over HTTPS, the API, gh), npm and PyPI.
+    - toFQDNs:
+        - matchName: "github.com"
+        - matchName: "api.github.com"
+        - matchName: "codeload.github.com"
+        - matchPattern: "*.githubusercontent.com"
+        - matchName: "registry.npmjs.org"
+        - matchName: "pypi.org"
+        - matchName: "files.pythonhosted.org"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # Development's Kubernetes API server.
+    - toCIDR:
+        - 192.168.30.170/32
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # Development's internal gateway, for the browser and route checks.
+    - toCIDR:
+        - 192.168.30.225/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
