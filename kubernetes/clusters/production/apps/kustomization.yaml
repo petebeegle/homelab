@@ -16,4 +16,5 @@ resources:
   - synthetics.yaml
   - access-broker.yaml
   - ci-runner.yaml
+  - devbox.yaml
   - private

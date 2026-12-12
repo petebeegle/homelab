@@ -88,6 +88,19 @@ cert-manager certificate and sends HTTP to an in-cluster nginx proxy
 that would expose the backend port. DNS for that name points at the internal
 gateway, not the NAS.
 
+## The dev box runs in production and holds development credentials only
+
+- Claude's always-on devcontainer is a pod in production (`kubernetes/apps/devbox`),
+  not in development, which it tests and which a bad PR can take down, and not on
+  the NAS, which has neither the memory nor the spare capacity.
+- It is fenced like the CI runner: no ServiceAccount token, no RBAC, the
+  `dev-runner` kubeconfig only, and an egress allow-list. It is reachable from the
+  Claude app, so it never gets production, Talos or Terraform credentials.
+- It is not break glass. A production outage can take it down, so production
+  repairs stay on a computer outside the cluster.
+- Its own Flux Kustomization and a digest-pinned image keep unrelated merges from
+  restarting it mid-session.
+
 ## Storage is NFS on the Synology, except Jellyfin's config
 
 - `nfs-csi-storage` (default, `/volume2/Homelab`) is for app data.

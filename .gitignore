@@ -32,3 +32,4 @@ node_modules/
 test-results/
 playwright-report/
 *.log
+.devcontainer/devcontainer.devbox.json
