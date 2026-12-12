@@ -14,3 +14,4 @@ resources:
   - alert-rules-valheim.yaml
   - alert-rules-synthetics.yaml
   - alert-rules-ci-runner.yaml
+  - alert-rules-devbox.yaml

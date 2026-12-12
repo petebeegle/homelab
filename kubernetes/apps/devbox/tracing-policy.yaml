@@ -1,0 +1,90 @@
+---
+# Log-only guardrails for the dev box (docs/runbooks/devbox.md#guardrails-and-alerts). Tetragon
+# reports each match as a process_kprobe event, which goes to Loki and counts in
+# tetragon_policy_events_total; Grafana alerts on any. No selector has an action, so nothing is
+# blocked or killed. Reading the development kubeconfig (/var/run/dev-cluster) is the box's job
+# and is not watched.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: devbox-guardrails
+  namespace: devbox
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: devbox
+  kprobes:
+  # Credentials the box should never have: other kubeconfigs, a talosconfig, a ServiceAccount
+  # token. Paths are as the kernel resolves them, so a symlink to the dev kubeconfig does not match.
+  - call: "security_file_permission"
+    syscall: false
+    args:
+    - index: 0
+      type: "file"
+    - index: 1
+      type: "int"
+    selectors:
+    - matchArgs:
+      - index: 0
+        operator: "Prefix"
+        values:
+        - "/home/vscode/.kube/config"
+        - "/home/vscode/.kube/homelab-production"
+        - "/home/vscode/.talos/"
+        - "/var/run/secrets/kubernetes.io/"
+        - "/etc/kubernetes/"
+        - "/root/"
+  # Tools for leaving the container or changing the kernel. None is needed for the box's work.
+  - call: "security_bprm_check"
+    syscall: false
+    args:
+    - index: 0
+      type: "linux_binprm"
+    selectors:
+    - matchArgs:
+      - index: 0
+        operator: "Postfix"
+        values:
+        - "/nsenter"
+        - "/unshare"
+        - "/chroot"
+        - "/mount"
+        - "/umount"
+        - "/insmod"
+        - "/modprobe"
+        - "/setcap"
+        - "/capsh"
+        - "/sudo"
+        - "/su"
+        - "/socat"
+        - "/ncat"
+  # Attempts to become root. The pod forbids privilege escalation, so these fail; the attempt
+  # is the signal.
+  - call: "sys_setuid"
+    syscall: true
+    args:
+    - index: 0
+      type: "int"
+    selectors:
+    - matchArgs:
+      - index: 0
+        operator: "Equal"
+        values:
+        - "0"
+  - call: "sys_setgid"
+    syscall: true
+    args:
+    - index: 0
+      type: "int"
+    selectors:
+    - matchArgs:
+      - index: 0
+        operator: "Equal"
+        values:
+        - "0"
+  # Attaching to another process.
+  - call: "sys_ptrace"
+    syscall: true
+    args:
+    - index: 0
+      type: "int"

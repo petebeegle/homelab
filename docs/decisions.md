@@ -100,6 +100,8 @@ gateway, not the NAS.
   repairs stay on a computer outside the cluster.
 - Its own Flux Kustomization and a digest-pinned image keep unrelated merges from
   restarting it mid-session.
+- Tetragon watches it in log-only mode and Grafana alerts on what it sees. Blocking
+  waits until the policy has run quietly long enough to trust it not to stop real work.
 
 ## Storage is NFS on the Synology, except Jellyfin's config
 

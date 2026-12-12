@@ -13,6 +13,7 @@ resources:
   - nfs-csi.yaml
   - cilium.yaml
   - arc.yaml
+  - tetragon.yaml
   - metrics-server.yaml
   - certs.yaml
   - gateway.yaml
