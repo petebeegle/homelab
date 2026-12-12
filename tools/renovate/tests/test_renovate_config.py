@@ -280,6 +280,43 @@ class KubernetesVersionTest(unittest.TestCase):
         self.assertTrue(separated, "kubernetes/kubernetes needs separateMinorPatch: true")
 
 
+class GatewayApiTest(unittest.TestCase):
+    """Gateway API CRDs are installed by Flux and, at bootstrap, by Talos."""
+
+    DEP = "kubernetes-sigs/gateway-api"
+    FILES = (
+        "kubernetes/infra/crds/kustomization.yaml",
+        "terraform/modules/talos-bootstrap/templates/control_plane.yaml.tftpl",
+    )
+    PIN = re.compile(r"kubernetes-sigs/gateway-api/(v\d+\.\d+\.\d+)/")
+
+    def pins(self) -> dict[str, set[str]]:
+        return {name: set(self.PIN.findall((REPO_ROOT / name).read_text(encoding="utf-8"))) for name in self.FILES}
+
+    def test_flux_and_the_talos_bootstrap_install_the_same_version(self) -> None:
+        pins = self.pins()
+        for name, versions in pins.items():
+            with self.subTest(file=name):
+                self.assertEqual(len(versions), 1, f"{name} pins {sorted(versions)}")
+        self.assertEqual(len(set().union(*pins.values())), 1, pins)
+
+    def test_renovate_stays_below_the_minor_cilium_does_not_know(self) -> None:
+        # Cilium implements the Gateway API it is built against (sigs.k8s.io/gateway-api
+        # in its go.mod); CRDs newer than that can carry fields it ignores. Raise the
+        # cap together with the Cilium chart.
+        caps = [
+            rule["allowedVersions"]
+            for rule in config().get("packageRules", [])
+            if self.DEP in rule.get("matchPackageNames", []) and "allowedVersions" in rule
+        ]
+        self.assertEqual(len(caps), 1, caps)
+        match = re.fullmatch(r"<(\d+)\.(\d+)\.0", caps[0])
+        self.assertTrue(match, caps[0])
+        pinned = next(iter(set().union(*self.pins().values())))
+        major, minor = (int(x) for x in pinned.lstrip("v").split(".")[:2])
+        self.assertLess((major, minor), (int(match.group(1)), int(match.group(2))))
+
+
 class FluxCliTest(unittest.TestCase):
     DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 
