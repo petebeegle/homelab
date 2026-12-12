@@ -69,6 +69,38 @@ and it shows in the Claude app. Each session gets its own worktree
 - Restart it: `kubectl -n devbox rollout restart deploy/devbox`. Work in progress
   on the volume survives; push branches rather than leave work there.
 
+## Guardrails and alerts
+
+Tetragon (`kubernetes/infra/controllers/tetragon`) watches the box through the
+`devbox-guardrails` TracingPolicyNamespaced (`kubernetes/apps/devbox/tracing-policy.yaml`).
+It is **log-only**: nothing is blocked or killed. It reports when the box:
+
+- reads a credential it should not have: `~/.kube/config`, a production kubeconfig, a
+  talosconfig or a ServiceAccount token (the development kubeconfig is not watched);
+- runs a tool for leaving the container or changing the kernel (`nsenter`, `unshare`,
+  `mount`, `insmod`, `sudo` and similar);
+- tries to become root (`setuid(0)`, `setgid(0)`), or attaches to a process (`ptrace`).
+
+Tetragon exports only the dev box's events, plus every command it runs, to Loki. Other
+namespaces are not exported.
+
+| Where | What |
+|-------|------|
+| Grafana dashboard **Dev Box** (folder `kubernetes`) | Up or down, restarts, memory and CPU, guardrail events by hook, the events themselves and the commands run |
+| Alert **Dev Box Guardrail Event** | Any guardrail event. Read the event on the dashboard: the binary, its arguments and the file |
+| Alert **Dev Box Unavailable** | No available pod for 15 minutes |
+| Alert **Dev Box Restarting** | More than 3 restarts in an hour, usually an expired Claude sign-in |
+
+The alerts go to Discord like the others. To find events by hand:
+
+```logql
+{namespace="kube-system", container="export-stdout"} |= "process_kprobe" |= "devbox-guardrails"
+```
+
+To stop the box at once: `kubectl -n devbox scale deploy/devbox --replicas=0` (Flux puts it
+back on its next reconcile unless `app-devbox` is suspended:
+`flux suspend kustomization app-devbox`).
+
 ## Check it
 
 ```sh

@@ -1,0 +1,171 @@
+---
+# The dev box (docs/runbooks/devbox.md): its Tetragon guardrail policy, which only logs, and
+# whether the box is up. A suspended or absent box has no series, so it does not alert.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: devbox
+  namespace: grafana
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  folderRef: "kubernetes"
+  interval: 1m
+  rules:
+    - uid: devbox-guardrail-event
+      title: Dev Box Guardrail Event
+      condition: C
+      for: 0m
+      noDataState: OK
+      execErrState: Error
+      annotations:
+        description: "Tetragon saw the dev box read a credential it should not have, run an escape or privilege tool, try to become root, or attach to a process. Nothing was blocked. The events, with the binary and its arguments, are on the Dev Box dashboard."
+        summary: The dev box tripped a guardrail
+        runbook: "docs/runbooks/devbox.md"
+      labels:
+        severity: warning
+        component: devbox
+      data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: prometheus
+          model:
+            expr: 'sum(increase(tetragon_policy_events_total{policy="devbox-guardrails"}[5m]))'
+            refId: A
+        - refId: B
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: __expr__
+          model:
+            expression: A
+            reducer: last
+            type: reduce
+            refId: B
+        - refId: C
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: __expr__
+          model:
+            expression: B
+            conditions:
+              - evaluator:
+                  params:
+                    - 0
+                  type: gt
+                operator:
+                  type: and
+                query:
+                  params:
+                    - C
+                type: query
+            type: threshold
+            refId: C
+    - uid: devbox-unavailable
+      title: Dev Box Unavailable
+      condition: C
+      for: 15m
+      noDataState: OK
+      execErrState: Error
+      annotations:
+        description: "The devbox Deployment has had no available pod for 15 minutes, so Claude cannot reach it through Remote Control."
+        summary: The dev box is down
+        runbook: "docs/runbooks/devbox.md"
+      labels:
+        severity: warning
+        component: devbox
+      data:
+        - refId: A
+          relativeTimeRange:
+            from: 900
+            to: 0
+          datasourceUid: prometheus
+          model:
+            expr: 'max(kube_deployment_spec_replicas{exported_namespace="devbox",deployment="devbox"} - kube_deployment_status_replicas_available{exported_namespace="devbox",deployment="devbox"})'
+            refId: A
+        - refId: B
+          relativeTimeRange:
+            from: 900
+            to: 0
+          datasourceUid: __expr__
+          model:
+            expression: A
+            reducer: last
+            type: reduce
+            refId: B
+        - refId: C
+          relativeTimeRange:
+            from: 900
+            to: 0
+          datasourceUid: __expr__
+          model:
+            expression: B
+            conditions:
+              - evaluator:
+                  params:
+                    - 0
+                  type: gt
+                operator:
+                  type: and
+                query:
+                  params:
+                    - C
+                type: query
+            type: threshold
+            refId: C
+    - uid: devbox-restarting
+      title: Dev Box Restarting
+      condition: C
+      for: 0m
+      noDataState: OK
+      execErrState: Error
+      annotations:
+        description: "The dev box container restarted more than 3 times in an hour. Remote Control exits when its Claude sign-in is refused, so an expired sign-in is the usual cause."
+        summary: The dev box keeps restarting
+        runbook: "docs/runbooks/devbox.md"
+      labels:
+        severity: warning
+        component: devbox
+      data:
+        - refId: A
+          relativeTimeRange:
+            from: 3600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            expr: 'max(increase(kube_pod_container_status_restarts_total{exported_namespace="devbox",container="devbox"}[1h]))'
+            refId: A
+        - refId: B
+          relativeTimeRange:
+            from: 3600
+            to: 0
+          datasourceUid: __expr__
+          model:
+            expression: A
+            reducer: last
+            type: reduce
+            refId: B
+        - refId: C
+          relativeTimeRange:
+            from: 3600
+            to: 0
+          datasourceUid: __expr__
+          model:
+            expression: B
+            conditions:
+              - evaluator:
+                  params:
+                    - 3
+                  type: gt
+                operator:
+                  type: and
+                query:
+                  params:
+                    - C
+                type: query
+            type: threshold
+            refId: C

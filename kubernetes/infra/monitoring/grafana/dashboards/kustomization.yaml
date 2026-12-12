@@ -57,6 +57,12 @@ configMapGenerator:
       - dashboard.json=monitoring-radar-dashboard.json
     options:
       disableNameSuffixHash: true
+  - name: devbox-dashboard
+    namespace: grafana
+    files:
+      - dashboard.json=devbox-dashboard.json
+    options:
+      disableNameSuffixHash: true
 resources:
   - proxmox-dashboard.yaml
   - flux-dashboard.yaml
@@ -68,3 +74,4 @@ resources:
   - observability-health-dashboard.yaml
   - synthetic-smoke-dashboard.yaml
   - monitoring-radar-dashboard.yaml
+  - devbox-dashboard.yaml
