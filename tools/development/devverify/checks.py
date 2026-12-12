@@ -26,8 +26,16 @@ def assert_smoke_profile(config: AppConfig, profile, *, runner: Runner) -> None:
             context=f"namespace {name}",
         )
     for secret_ref in profile.secret_refs:
+        # The runner has no access to Secrets; every Secret here comes from a OnePasswordItem
+        # of the same name, whose Ready condition says the operator wrote it.
         resource_name = render_profile_value(secret_ref, config=config, field="secretRef")
-        run_command(kubectl(config, "-n", name, "get", "secret", resource_name), runner=runner, timeout=config.timeout)
+        wait_failing_fast(
+            config,
+            ["-n", name, "wait", f"onepassworditem.onepassword.com/{resource_name}", "--for=condition=Ready"],
+            namespace=name,
+            runner=runner,
+            context=f"namespace {name}",
+        )
     for helm_release in profile.helm_releases:
         resource_name = render_profile_value(helm_release, config=config, field="helmRelease")
         wait_failing_fast(
