@@ -30,6 +30,8 @@ jobs:
   build:
     name: Devbox image
     runs-on: ubuntu-latest
+    # A stalled download once held this job for over half an hour.
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write

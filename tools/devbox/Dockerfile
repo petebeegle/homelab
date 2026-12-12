@@ -3,12 +3,19 @@
 # unattended pod needs: Claude Code for Remote Control, Chromium for the browser smoke tests,
 # tmux, and the entrypoint. Built by .github/workflows/devbox-image.yml on GitHub-hosted runners.
 ARG BASE_IMAGE=homelab-devcontainer:ci
+# Must match tests/browser/package.json (tools/devbox/tests/test_devbox.py enforces it).
+ARG PLAYWRIGHT_VERSION=1.56.1
+
+# Chromium comes from the official Playwright image, as for the CI runner
+# (tools/ci/runner-image), not from Playwright's CDN, whose download can stall a build.
+FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble AS playwright
+RUN rm -rf /ms-playwright/firefox-* /ms-playwright/webkit-*
+
 FROM ${BASE_IMAGE}
 
 # Pinned. The image digest, not Claude Code's own updater, decides the version in the pod.
 ARG CLAUDE_CODE_VERSION=2.1.341
-# Must match tests/browser/package.json (tools/devbox/tests/test_devbox.py enforces it).
-ARG PLAYWRIGHT_VERSION=1.56.1
+ARG PLAYWRIGHT_VERSION
 # In place of the devcontainer's pre-commit feature, which render_devcontainer.py drops.
 ARG PRE_COMMIT_VERSION=4.7.0
 
@@ -26,8 +33,11 @@ RUN UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_D
     && chmod -R a+rX /opt/uv-tools \
     && if [ -d /opt/uv-python ]; then chmod -R a+rX /opt/uv-python; fi
 
+COPY --from=playwright /ms-playwright /ms-playwright
+
+# Chromium's system libraries, from Ubuntu's archive.
 RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
-    && npx -y "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium \
+    && npx -y "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium \
     && chmod -R a+rX /ms-playwright \
     && rm -rf /var/lib/apt/lists/* /root/.npm
 
