@@ -343,6 +343,56 @@ class OnePasswordOperatorTest(unittest.TestCase):
         self.assertEqual(found, {self.pinned()})
 
 
+def flux_documents() -> list[tuple[str, str]]:
+    documents = []
+    for path in sorted((REPO_ROOT / "kubernetes").rglob("*.yaml")):
+        for document in path.read_text(encoding="utf-8").split("\n---"):
+            documents.append((path.relative_to(REPO_ROOT).as_posix(), document))
+    return documents
+
+
+def metadata_field(document: str, field: str) -> str | None:
+    block = re.search(r"(?ms)^metadata:\n((?:  .*\n?)*)", document)
+    match = block and re.search(rf"(?m)^  {field}: *\"?([^\"\s]+)", block.group(1))
+    return match.group(1) if match else None
+
+
+class HelmReleaseSourceTest(unittest.TestCase):
+    """Renovate's flux manager pairs a HelmRelease with its HelmRepository by the literal
+    name and namespace in Git. A repository whose namespace only a kustomization adds is
+    invisible to it, so the chart version is never updated (grafana-operator sat at 5.25.0
+    while its CRDs were tracked)."""
+
+    SOURCE = re.compile(
+        r"(?ms)^      sourceRef:\n        kind: HelmRepository\n        name: (\S+)\n(?:        namespace: (\S+)\n)?"
+    )
+
+    def test_every_helm_release_names_a_repository_defined_with_that_namespace(self) -> None:
+        documents = flux_documents()
+        repositories = {
+            (metadata_field(doc, "name"), metadata_field(doc, "namespace"))
+            for _, doc in documents
+            if re.search(r"(?m)^kind: HelmRepository$", doc)
+        }
+        for path, doc in documents:
+            if not re.search(r"(?m)^kind: HelmRelease$", doc):
+                continue
+            source = self.SOURCE.search(doc)
+            if not source:
+                continue
+            wanted = (source.group(1), source.group(2) or metadata_field(doc, "namespace"))
+            with self.subTest(file=path, release=metadata_field(doc, "name")):
+                self.assertIn(wanted, repositories)
+
+    def test_grafana_operator_chart_and_crds_update_together(self) -> None:
+        groups = {
+            rule.get("groupName")
+            for rule in config().get("packageRules", [])
+            if {"grafana-operator", "grafana/grafana-operator"} <= set(rule.get("matchPackageNames", []))
+        }
+        self.assertTrue(groups - {None}, "no group holds both the chart and its CRDs")
+
+
 class FluxCliTest(unittest.TestCase):
     DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 
