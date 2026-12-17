@@ -70,6 +70,19 @@
     },
     {
       "customType": "regex",
+      "description": "The connect chart's operator.version is pinned in our values, separately from the chart version.",
+      "managerFilePatterns": [
+        "/(?:^|/)kubernetes/infra/controllers/onepassword-operator/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "operator:\\n(?:  [^\\n]*\\n)*?  version: \"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "docker.io/1password/onepassword-operator",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": [
         "/(?:^|/)terraform/modules/talos-bootstrap/network.tf$/"
       ],
