@@ -62,7 +62,7 @@ S3 bucket on the NAS ([Terraform state](./runbooks/terraform-state.md)).
 | Secrets | 1Password operator | 1Password operator |
 | Identity | Authentik | None |
 | Monitoring | Alloy, Mimir, Loki, Grafana, Discord alerts, synthetic smoke tests, and the `public-heartbeat` workflow from outside | None. The `dev-heartbeat` workflow stands in |
-| Apps | homepage, pihole, whoami, jellyfin, immich, home-assistant, foundryvtt, valheim, access-broker, cloudflare-tunnels, renovate, synthetics, external routes | whoami, homepage, and the `dev-runner` account the CI runner acts as. While a PR is checked, `dev-smoke` adds a short-lived branch copy of each smoke-tested app it changes ([change workflow](./runbooks/change-workflow.md)) |
+| Apps | homepage, pihole, whoami, jellyfin, immich, home-assistant, foundryvtt, valheim, access-broker, cloudflare-tunnels, renovate, synthetics, devbox, external routes | whoami, homepage, and the `dev-runner` account the CI runner acts as. While a PR is checked, `dev-smoke` adds a short-lived branch copy of each smoke-tested app it changes ([change workflow](./runbooks/change-workflow.md)) |
 | CI | Actions Runner Controller and the `homelab-dev` runner, one ephemeral pod at a time, fenced off from production ([decisions](./decisions.md#changes-go-through-pull-requests-and-the-check-is-the-evidence)) | None; the production runner drives it from outside |
 
 ## How a change reaches production
@@ -206,6 +206,7 @@ Development uses `192.168.30.224/28` and `192.168.40.224/28` for its pools.
 - [Development cluster](./runbooks/development-cluster.md)
 - [Renovate](./runbooks/renovate.md)
 - [CI runner](./runbooks/ci-runner.md)
+- [Dev box](./runbooks/devbox.md): the always-on devcontainer Claude reaches through Remote Control
 - [Terraform state](./runbooks/terraform-state.md)
 - [Rebuild and restore](./runbooks/rebuild-and-restore.md): what is kept where, and the order to rebuild from zero
 
