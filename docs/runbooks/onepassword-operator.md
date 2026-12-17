@@ -96,6 +96,15 @@ kubectl -n onepassword-system logs deployment/onepassword-connect-operator --sin
 
 A 1Password outage prevents refresh but does not remove an existing generated Secret. Confirm existing workloads remain running while investigating. Do not delete a durable `OnePasswordItem` as a diagnostic step: deletion also deletes its generated Kubernetes Secret.
 
+If items stay not Ready with `failed to GetItemsByTitle using 1Password SDK: wasm error: out of bounds memory access` after 1Password is reachable again, the operator's SDK is stuck, and the operator will not recover by itself. Restart it:
+
+```bash
+kubectl -n onepassword-system rollout restart deployment/onepassword-connect-operator
+kubectl -n onepassword-system rollout status deployment/onepassword-connect-operator --timeout=5m
+```
+
+This happened in development on 2026-12-10, after `my.1password.com` answered with an ISP certificate. Production's operator crash-looped through the same outage and recovered once 1Password was reachable. Development's kept running and failed every lookup for a week. Nobody noticed until a Flux health check on a `OnePasswordItem` blocked `cert-manager` and everything that depends on it.
+
 If many or all items fail together, inspect service-account rate limits before changing item IDs or rotating tokens. Resolve the production token through the authenticated bootstrap reference and inject it only into the subprocess:
 
 ```bash
