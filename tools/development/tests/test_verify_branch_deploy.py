@@ -507,13 +507,18 @@ class VerifyBranchDeployTest(unittest.TestCase):
             commands,
             "wait kustomization.kustomize.toolkit.fluxcd.io/branch-whoami-example-change",
         )
-        secret_index = self._index_containing(commands, "get secret whoami-secret-example-change")
+        # The runner cannot read Secrets (kubernetes/apps/dev-runner/rbac.yaml), so a
+        # secretRef is checked through the OnePasswordItem that creates it.
+        secret_index = self._index_containing(
+            commands,
+            "wait onepassworditem.onepassword.com/whoami-secret-example-change --for=condition=Ready",
+        )
         pods_index = self._index_containing(commands, "get pods -o json")
         tlsroute_index = self._index_containing(commands, "get tlsroute whoami-tls-example-change -o json")
         self.assertLess(kustomization_index, secret_index)
         self.assertLess(secret_index, pods_index)
         self.assertLess(pods_index, tlsroute_index)
-        self.assertFalse(any("secret whoami-secret-example-change -o json" in command for command in commands))
+        self.assertFalse(any(" secret " in f" {command} " or "get secret" in command for command in commands))
 
     def test_jellyfin_profile_checks_helm_pvc_service_route_and_http_probe(self) -> None:
         local_pvc = json.dumps({"spec": {"storageClassName": "local-path"}, "status": {"phase": "Bound"}})
