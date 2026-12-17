@@ -63,6 +63,7 @@ Grafana shows dashboards and runs alert rules.
 |---------|-------|
 | Mimir out of memory | Raise the memory limits in the HelmRelease values; reduce the initial metric burst on restart |
 | Loki ingestion errors | Storage backend (MinIO) connectivity and bucket permissions |
+| Loki queries fail with `too many unhealthy instances in the ring` while the ring metrics show every ingester `ACTIVE` | The memberlist cluster has split: compare `loki_memberlist_client_cluster_members_count` across the read, write and backend Services, and check whether `cortex_ring_oldest_member_timestamp{name="ingester"}` has stopped advancing on read. `rejoin_interval` in the Loki values heals a split within a minute; if it has not, restart the pod on the smaller side |
 | No metrics in Grafana | Alloy is scraping the target (the Service or pod needs `prometheus.io/scrape: "true"`) and the discovery config in `kubernetes/infra/monitoring/alloy/config/config.alloy` is right |
 | Alloy not forwarding | The Mimir and Loki endpoint URLs and auth in `config.alloy` |
 | Alert fired but no Discord message | Grafana alert state, then the `pretty-discord-alerts` relay: [discord-alert-delivery-health](./runbooks/discord-alert-delivery-health.md) |
