@@ -317,6 +317,32 @@ class GatewayApiTest(unittest.TestCase):
         self.assertLess((major, minor), (int(match.group(1)), int(match.group(2))))
 
 
+class OnePasswordOperatorTest(unittest.TestCase):
+    """The connect chart's operator.version is pinned in our values, apart from the chart
+    version; without a manager it stayed at 1.12.0 past 1.12.1's CA security fix."""
+
+    VALUES = "kubernetes/infra/controllers/onepassword-operator/values.yaml"
+    DEP = "docker.io/1password/onepassword-operator"
+
+    def pinned(self) -> str:
+        text = (REPO_ROOT / self.VALUES).read_text(encoding="utf-8")
+        match = re.search(r'(?m)^operator:\n(?:  .*\n)*?  version: "([^"]+)"', text)
+        assert match, "operator.version not found"
+        return match.group(1)
+
+    def test_renovate_reads_the_operator_version(self) -> None:
+        text = (REPO_ROOT / self.VALUES).read_text(encoding="utf-8")
+        found = {
+            match.group("currentValue")
+            for manager in config().get("customManagers", [])
+            if manager.get("depNameTemplate") == self.DEP
+            and any(python_regex(p).search(self.VALUES) for p in manager["managerFilePatterns"])
+            for string in manager["matchStrings"]
+            for match in python_regex(string).finditer(text)
+        }
+        self.assertEqual(found, {self.pinned()})
+
+
 class FluxCliTest(unittest.TestCase):
     DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 
