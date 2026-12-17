@@ -138,6 +138,14 @@
   },
   "packageRules": [
     {
+      "description": "The grafana-operator chart and its CRDs (kubernetes/infra/crds/grafana) must move together.",
+      "groupName": "grafana-operator",
+      "matchPackageNames": [
+        "grafana-operator",
+        "grafana/grafana-operator"
+      ]
+    },
+    {
       "description": "Gateway API CRDs stay within the version Cilium is built against (sigs.k8s.io/gateway-api in Cilium's go.mod: v1.6 for Cilium 1.20). Raise this with the Cilium chart.",
       "matchPackageNames": [
         "kubernetes-sigs/gateway-api"
