@@ -113,6 +113,10 @@ jobs:
 
       - name: Set up Helm
         uses: azure/setup-helm@v5.1.0
+        with:
+          # Unpinned, setup-helm installs the newest Helm on every run; v4.3.3 broke Flux render.
+          # renovate: datasource=github-releases depName=helm/helm
+          version: "v4.3.2"
 
       - name: Add Jellyfin Helm repository
         run: helm repo add jellyfin https://jellyfin.github.io/jellyfin-helm
@@ -175,6 +179,10 @@ jobs:
 
       - name: Set up Helm
         uses: azure/setup-helm@v5.1.0
+        with:
+          # Unpinned, setup-helm installs the newest Helm on every run; v4.3.3 broke Flux render.
+          # renovate: datasource=github-releases depName=helm/helm
+          version: "v4.3.2"
 
       - name: Set up Flux CLI
         uses: ./.github/actions/setup-flux
