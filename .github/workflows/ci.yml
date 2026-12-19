@@ -115,7 +115,7 @@ jobs:
         uses: azure/setup-helm@v5.1.0
         with:
           # Unpinned, setup-helm installs the newest Helm on every run. Renovate reads this pin itself.
-          version: "v4.3.2"
+          version: "v4.3.3"
 
       - name: Add Jellyfin Helm repository
         run: helm repo add jellyfin https://jellyfin.github.io/jellyfin-helm
@@ -180,7 +180,7 @@ jobs:
         uses: azure/setup-helm@v5.1.0
         with:
           # Unpinned, setup-helm installs the newest Helm on every run. Renovate reads this pin itself.
-          version: "v4.3.2"
+          version: "v4.3.3"
 
       - name: Set up Flux CLI
         uses: ./.github/actions/setup-flux
