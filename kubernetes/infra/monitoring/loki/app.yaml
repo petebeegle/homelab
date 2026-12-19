@@ -34,6 +34,12 @@ spec:
         enabled: true
       querier:
         max_concurrent: 4
+      # Re-resolve join_members and rejoin every minute so a gossip split heals
+      # itself. With the default of 0 a short network blip on 2026-12-11 split
+      # write from read/backend for six days and failed every recent-data query
+      # with "too many unhealthy instances in the ring".
+      extraMemberlistConfig:
+        rejoin_interval: 1m
       schemaConfig:
         configs:
           - from: "2025-05-26"
