@@ -197,3 +197,30 @@ used for the migration was removed in November 2026.
   from the defaults). Pod logs are collected regardless.
 - Alert delivery goes Grafana, then `pretty-discord-alerts`, then Discord. When
   alert state and Discord disagree, check both ends.
+
+## Helm validates every chart's values schema, except immich's
+
+- HelmReleases keep Helm's values-schema validation on. The only exception is
+  immich, which sets `disableSchemaValidation: true` under both `install` and
+  `upgrade`. helm-controller reads the two settings separately, so both are set.
+  `tools/tests/test_helm_schema_validation.py` holds the list of exceptions.
+- Since Helm v4.3.3 and v3.22.2
+  ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)),
+  Helm refuses any schema `$ref` that points outside the chart. There is no
+  flag to allow them, only `--skip-schema-validation`. The immich chart
+  (0.13.x) points its schema at the bjw-s `common` schema on
+  raw.githubusercontent.com, so with schema validation on it cannot be
+  templated, installed or upgraded. That breaks CI's Flux render (flux-local
+  turns either setting into `--skip-schema-validation`), and it would break
+  production once helm-controller embeds Helm v4.3.3 (v1.7.3, Flux v2.10.2).
+
+**Why.** Upstream has not inlined the schema yet
+([immich-charts#428](https://github.com/immich-app/immich-charts/issues/428)).
+Skipping the check for one chart costs less than holding CI and Flux on a Helm
+with a known SSRF, or holding immich on 0.12.x, which has no schema. immich's
+values are still checked: CI renders them, and `dev-smoke` deploys and tests
+them. What is lost is early rejection of a misspelled or misplaced key.
+
+**Rules out.** Turning schema validation off for other releases to get past a
+render failure. Remove immich's exception, and its entry in the test, once a
+chart release ships a self-contained schema.
