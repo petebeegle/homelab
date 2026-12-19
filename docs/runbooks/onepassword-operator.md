@@ -86,7 +86,7 @@ Do not delete and recreate a `OnePasswordItem` to force refresh; deletion also d
 
 ## Monitoring and diagnosis
 
-Grafana alerts after ten minutes when the operator Deployment is absent/unavailable or a `OnePasswordItem` is not Ready. Start diagnosis with:
+Grafana alerts after ten minutes when the operator Deployment is absent/unavailable or a `OnePasswordItem` is not Ready. Production also runs `onepassword-ratelimit-probe`, a CronJob in `onepassword-system` that logs the operator token's rate limits every 15 minutes as `OP_RATELIMIT` lines (checking them costs no requests). Grafana warns when fewer than 250 account or token reads remain, when the operator logs `rate limit exceeded`, and when the probe has not reported for 45 minutes. To see the current headroom, read the newest `OP_RATELIMIT` lines in Loki (`{namespace="onepassword-system", app="onepassword-ratelimit-probe"}`). Start diagnosis with:
 
 ```bash
 kubectl get onepassworditems.onepassword.com -A

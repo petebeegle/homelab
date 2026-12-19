@@ -1,0 +1,10 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: onepassword-system
+resources:
+  - cronjob.yaml
+configMapGenerator:
+  - name: onepassword-ratelimit-probe
+    files:
+      - probe.sh=probe.sh
