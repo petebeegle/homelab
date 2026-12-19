@@ -54,7 +54,16 @@ class OnePasswordProductionFoundationPolicyTest(unittest.TestCase):
                 encoding="utf-8",
             )
             errors = self.module.check_operator_polling_interval(root)
-        self.assertTrue(any("3600" in error for error in errors))
+        self.assertTrue(any("7200" in error for error in errors))
+
+    def test_repository_polls_production_every_two_hours(self) -> None:
+        # 22 items every two hours use about 264 of the account's 1000 daily
+        # reads, leaving room for retries when lookups fail.
+        production = (
+            REPO_ROOT
+            / "kubernetes/clusters/production/infra/onepassword-operator.yaml"
+        ).read_text(encoding="utf-8")
+        self.assertIn('ONEPASSWORD_POLLING_INTERVAL: "7200"', production)
 
     def test_repository_uses_manual_refresh_interval_in_development(self) -> None:
         development = (

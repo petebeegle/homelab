@@ -1,6 +1,6 @@
 # Operate the 1Password Kubernetes Operator
 
-The homelab uses the official Helm chart named `connect`, but 1Password Connect is disabled. Each cluster runs the first-party operator with direct service-account authentication and a cluster-isolated, read-only 1Password service account. Production checks for item changes hourly. Development uses a one-year ticker as an effective manual-refresh mode because operator 1.12.0 cannot disable its `time.NewTicker` with zero.
+The homelab uses the official Helm chart named `connect`, but 1Password Connect is disabled. Each cluster runs the first-party operator with direct service-account authentication and a cluster-isolated, read-only 1Password service account. Production checks for item changes every two hours. Development uses a one-year ticker as an effective manual-refresh mode because operator 1.12.0 cannot disable its `time.NewTicker` with zero.
 
 ## Credential boundaries
 
@@ -105,14 +105,14 @@ kubectl -n onepassword-system rollout status deployment/onepassword-connect-oper
 
 This happened in development on 2026-12-10, after `my.1password.com` answered with an ISP certificate. Production's operator crash-looped through the same outage and recovered once 1Password was reachable. Development's kept running and failed every lookup for a week. Nobody noticed until a Flux health check on a `OnePasswordItem` blocked `cert-manager` and everything that depends on it.
 
-If many or all items fail together, inspect service-account rate limits before changing item IDs or rotating tokens. Resolve the production token through the authenticated bootstrap reference and inject it only into the subprocess:
+If many or all items fail together, inspect service-account rate limits before changing item IDs or rotating tokens. Resolve the production token through the authenticated bootstrap reference and inject it only into the subprocess. The command needs the service account's name (`k9s-production-operator`; development's is `k8s-development-operator`):
 
 ```bash
 OP_SERVICE_ACCOUNT_TOKEN='op://cluster bootstrap/onepassword-production-operator/credential' \
-  op run -- op service-account ratelimit
+  op run -- op service-account ratelimit 'k9s-production-operator'
 ```
 
-The `account` read/write row is shared across service accounts. This account currently permits 1000 requests/day. Seventeen production items polled every five minutes would require about 4896 baseline reads/day; hourly production polling requires about 408. Development periodic polling is effectively disabled and refreshes are requested explicitly. If the account row reaches zero remaining, existing generated Secrets stay available, but item readiness cannot recover until the provider-reported reset time. A new service-account token does not bypass an exhausted account-wide limit.
+The `account` read/write row is shared across service accounts. This account currently permits 1000 requests/day. Production polls each item every two hours, so its 22 items use about 264 reads/day (hourly polling used about 528). The rest is headroom: an operator restart reads every item, and failing items are retried, about 80 reads an hour while lookups were failing on 2026-12-18 and 19. Development periodic polling is effectively disabled and refreshes are requested explicitly. If the account row reaches zero remaining, existing generated Secrets stay available, but item readiness cannot recover until the provider-reported reset time. A new service-account token does not bypass an exhausted account-wide limit.
 
 Automatic production rotation can take up to one hour. For a planned urgent rotation, annotate only the affected `OnePasswordItem` as shown above, using the production kubeconfig, and verify its Ready condition, generated Secret resource version, and consumer rollout without printing values.
 
