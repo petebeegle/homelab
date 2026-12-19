@@ -107,6 +107,7 @@ Failed runs use `status=failed` and include the final failed Playwright test nam
 - HTTP 404 or 503: inspect the app `HTTPRoute` Accepted and ResolvedRefs conditions.
 - HTTP 5xx: check the backend Service, endpoints, pods, and app logs.
 - Missing text or selector: confirm whether the app upgraded or changed its unauthenticated page shell.
+- Missing text while the body is empty or only partly drawn (Jellyfin's shows just its cast menu): the browser could not render the app in the assertion's 10 s. Check the pod's CPU throttling (`container_cpu_cfs_throttled_periods_total` in `synthetics`) before suspecting the app. Chromium is slow on these VMs (`x86-64-v2-AES`, no AVX2), and the CronJob's CPU limit is sized for Jellyfin's web shell.
 - Dependency install failure: check outbound network access from the cluster; the Playwright image is pinned, and the npm dependencies are pinned by `tests/smoke/package-lock.json`.
 
 Find recent final failed test names in Loki:
