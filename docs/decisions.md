@@ -147,6 +147,16 @@ used for the migration was removed in November 2026.
   MiB it was allocated more than the 31982 MiB host has.
   `tools/terraform/tests/test_proxmox_memory_budget.py` holds every host to the
   reserve.
+- VMs use the `host` CPU type, so guests get the host's real CPU, AVX2
+  included. Under `x86-64-v2-AES` (no AVX, AVX2, BMI2 or FMA), Chromium in a
+  1-CPU pod took 12.4-13.1 s to render Jellyfin's sign-in page that a native
+  CPU renders in 1.7 s (#659). `host` blocks live migration between hosts with
+  different CPUs, which nothing here uses: every VM is pinned by `node_name`,
+  the iGPU workers have PCI passthrough, and no VM is an HA resource. Before
+  adding HA or live migration, switch to `x86-64-v3`, the portable baseline
+  with the same instruction sets. A CPU type change reboots the VM on apply,
+  so roll one out a VM at a time with `-target`.
+  `tools/terraform/tests/test_vm_cpu_type.py` holds the choice.
 - Kubernetes is upgraded by changing `kubernetes_version` in Terraform and
   applying it, not with `talosctl upgrade-k8s`. That command also re-applies
   Talos's bootstrap manifests, and those include a Cilium rendered at bootstrap
