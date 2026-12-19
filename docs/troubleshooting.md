@@ -65,6 +65,7 @@ Grafana shows dashboards and runs alert rules.
 | Loki ingestion errors | Storage backend (MinIO) connectivity and bucket permissions |
 | No metrics in Grafana | Alloy is scraping the target (the Service or pod needs `prometheus.io/scrape: "true"`) and the discovery config in `kubernetes/infra/monitoring/alloy/config/config.alloy` is right |
 | Alloy not forwarding | The Mimir and Loki endpoint URLs and auth in `config.alloy` |
+| An alert on a `kube_*` metric never fires, or reads 0 with no series behind it | kube-state-metrics series carry `namespace="monitoring"` (where it runs); the object's namespace is `exported_namespace`. Select on `exported_namespace`, and evaluate the expression without `OR vector(0)` to see that it matches series (`tools/tests/test_alert_rules_kube_state_namespace.py`) |
 | Alert fired but no Discord message | Grafana alert state, then the `pretty-discord-alerts` relay: [discord-alert-delivery-health](./runbooks/discord-alert-delivery-health.md) |
 
 ## Talos
