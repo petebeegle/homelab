@@ -49,8 +49,8 @@ def check_operator_polling_interval(root: Path) -> list[str]:
     )
     errors += require(
         production,
-        r'(?m)^      ONEPASSWORD_POLLING_INTERVAL: "3600"$',
-        "production operator polling interval must be 3600 seconds",
+        r'(?m)^      ONEPASSWORD_POLLING_INTERVAL: "7200"$',
+        "production operator polling interval must be 7200 seconds",
     )
     errors += require(
         development,

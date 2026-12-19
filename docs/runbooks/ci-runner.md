@@ -96,8 +96,8 @@ copied into the "cluster production" vault as the Document item
 2. Build a kubeconfig from it into an ignored path (server
    `https://192.168.30.170:6443`, the Secret's `ca.crt` and `token`), without
    printing it, and replace the 1Password document's file.
-3. The operator refreshes the production Secret within its polling interval (one
-   hour), or annotate the `dev-runner-kubeconfig` OnePasswordItem in `ci-runner` to
+3. The operator refreshes the production Secret within its polling interval (two
+   hours), or annotate the `dev-runner-kubeconfig` OnePasswordItem in `ci-runner` to
    refresh it now. The next runner pod mounts the new file.
 
 The GitHub App credentials are the `github_arc` item in the same vault.

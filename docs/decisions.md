@@ -112,7 +112,7 @@ used for the migration was removed in November 2026.
 
 - Every Secret a workload reads comes from 1Password: an ID-only
   `OnePasswordItem` in the repo, and the operator writes `<name>-onepassword` in
-  the cluster. Production reads vault `cluster production` hourly; development
+  the cluster. Production reads vault `cluster production` every two hours; development
   reads its own vault and holds none of production's values.
 - **Why:** SOPS meant every secret change was made twice during the move, and
   one Age key could read every production secret. 1Password was already the
