@@ -5,3 +5,4 @@ resources:
   - whoami.yaml
   - homepage.yaml
   - dev-runner.yaml
+  - orthanc.yaml

@@ -11,14 +11,14 @@ This document is generated for agentic repo navigation. It records relationships
 - Root Kustomization: `kubernetes/clusters/production/kustomization.yaml`.
 - Root resources: `flux-system`, `cluster-vars.yaml`, `infra`, `apps`, `onepassword-items.yaml`.
 - Infra activation list: `crds.yaml`, `onepassword-operator.yaml`, `onepassword-ratelimit-probe.yaml`, `cert-manager.yaml`, `local-path-provisioner.yaml`, `cloudnative-pg.yaml`, `grafana-operator.yaml`, `intel-device-plugins-operator.yaml`, `intel-gpu-device-plugin.yaml`, `nfs-csi.yaml`, `cilium.yaml`, `arc.yaml`, `metrics-server.yaml`, `certs.yaml`, `gateway.yaml`, `vpn.yaml`, `monitoring.yaml`, `loki.yaml`, `mimir.yaml`, `alloy.yaml`, `grafana.yaml`, `otel-collector.yaml`, `authentik.yaml`.
-- App activation list: `external.yaml`, `homepage.yaml`, `pihole.yaml`, `whoami.yaml`, `renovate.yaml`, `cloudflare-tunnels.yaml`, `jellyfin.yaml`, `immich.yaml`, `home-assistant.yaml`, `foundryvtt.yaml`, `valheim.yaml`, `synthetics.yaml`, `access-broker.yaml`, `ci-runner.yaml`, `private`.
+- App activation list: `external.yaml`, `homepage.yaml`, `pihole.yaml`, `whoami.yaml`, `renovate.yaml`, `cloudflare-tunnels.yaml`, `jellyfin.yaml`, `immich.yaml`, `home-assistant.yaml`, `foundryvtt.yaml`, `valheim.yaml`, `synthetics.yaml`, `access-broker.yaml`, `ci-runner.yaml`, `orthanc.yaml`, `private`.
 
 ### Development
 
 - Root Kustomization: `kubernetes/clusters/development/kustomization.yaml`.
 - Root resources: `flux-system`, `cluster-vars.yaml`, `infra`, `apps`.
 - Infra activation list: `crds.yaml`, `onepassword-operator.yaml`, `cert-manager.yaml`, `local-path-provisioner.yaml`, `cloudnative-pg.yaml`, `intel-device-plugins-operator.yaml`, `intel-gpu-device-plugin.yaml`, `nfs-csi.yaml`, `cilium.yaml`, `metrics-server.yaml`, `certs.yaml`, `gateway.yaml`.
-- App activation list: `whoami.yaml`, `homepage.yaml`, `dev-runner.yaml`.
+- App activation list: `whoami.yaml`, `homepage.yaml`, `dev-runner.yaml`, `orthanc.yaml`.
 
 - Branch environment templates: `whoami-template.yaml`, `jellyfin-template.yaml`, `homepage-template.yaml`, `home-assistant-template.yaml`, `immich-template.yaml`, `nexus-template.yaml`, `pihole-template.yaml`.
 
@@ -108,6 +108,7 @@ This document is generated for agentic repo navigation. It records relationships
 | `production` | `app-homepage` | `./kubernetes/apps/homepage` | `gateway`, `metrics-server` | `cluster-vars` | `no` |
 | `production` | `app-immich` | `./kubernetes/apps/immich` | `gateway`, `nfs-csi`, `local-path-provisioner`, `cloudnative-pg`, `authentik` | `cluster-vars` | `no` |
 | `production` | `app-jellyfin` | `./kubernetes/apps/jellyfin` | `gateway`, `nfs-csi`, `local-path-provisioner`, `intel-gpu-device-plugin` | `cluster-vars` | `no` |
+| `production` | `app-orthanc` | `./kubernetes/apps/orthanc` | (none) | `(none)` | `no` |
 | `production` | `app-pihole` | `./kubernetes/apps/pihole` | `gateway` | `cluster-vars` | `no` |
 | `production` | `private-apps` | `./kubernetes/clusters/production/apps` | `private-source` | `cluster-vars` | `no` |
 | `production` | `private-source` | `./kubernetes/clusters/production/apps/private/source` | (none) | `(none)` | `no` |
@@ -117,6 +118,7 @@ This document is generated for agentic repo navigation. It records relationships
 | `production` | `app-whoami` | `./kubernetes/apps/whoami` | `gateway` | `cluster-vars` | `no` |
 | `development` | `app-dev-runner` | `./kubernetes/apps/dev-runner` | (none) | `(none)` | `no` |
 | `development` | `app-homepage` | `./kubernetes/apps/homepage/development` | `gateway`, `metrics-server` | `cluster-vars` | `no` |
+| `development` | `app-orthanc` | `./kubernetes/apps/orthanc/development` | `onepassword-operator` | `(none)` | `no` |
 | `development` | `app-whoami` | `./kubernetes/apps/whoami` | `gateway` | `cluster-vars` | `no` |
 
 ## Kustomize Resource Relationships
@@ -180,6 +182,9 @@ This document is generated for agentic repo navigation. It records relationships
 | `kubernetes/apps/jellyfin` | `base` |
 | `kubernetes/apps/nexus/branch` | `nexus.yaml` |
 | `kubernetes/apps/onepassword-canary/smoke` | `manifests.yaml` |
+| `kubernetes/apps/orthanc/base` | `namespace.yaml`, `app.yaml` |
+| `kubernetes/apps/orthanc/development` | `../base`, `onepassword-items/github-app.yaml`, `onepassword-items/claude-token.yaml` |
+| `kubernetes/apps/orthanc` | `base` |
 | `kubernetes/apps/pihole/base` | `app.yaml`, `httproute.yaml` |
 | `kubernetes/apps/pihole/branch` | `../base` |
 | `kubernetes/apps/pihole` | `base` |

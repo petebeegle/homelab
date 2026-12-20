@@ -20,7 +20,7 @@ class RenderDevelopmentItemsTest(unittest.TestCase):
         cls.module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.module)
 
-    def test_inventory_has_three_exact_development_items(self) -> None:
+    def test_inventory_has_five_exact_development_items(self) -> None:
         inventory = self.module.load_development_inventory(INVENTORY_PATH)
         identities = {
             (item["namespace"], item["legacy_name"])
@@ -31,6 +31,8 @@ class RenderDevelopmentItemsTest(unittest.TestCase):
                 ("cert-manager", "cloudflare-api-token"),
                 ("immich", "immich-postgres-user"),
                 ("immich", "immich-secrets"),
+                ("orthanc", "orthanc-claude-token"),
+                ("orthanc", "orthanc-github-app"),
             },
             identities,
         )
@@ -45,7 +47,7 @@ class RenderDevelopmentItemsTest(unittest.TestCase):
                 (root / item["output_path"]).read_text(encoding="utf-8")
                 for item in inventory["items"]
             ]
-        self.assertEqual(3, len(rendered))
+        self.assertEqual(5, len(rendered))
         self.assertTrue(all("vaults/" + "a" * 26 + "/items/" in text for text in rendered))
         self.assertTrue(all("item_title" not in text for text in rendered))
 

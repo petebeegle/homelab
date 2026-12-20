@@ -1,0 +1,22 @@
+---
+# Development watches orthanc-sandbox and its own board, never production's
+# (orthanc's docs/decisions.md, "Development watches a sandbox repository").
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - onepassword-items/github-app.yaml
+  - onepassword-items/claude-token.yaml
+patches:
+  - target:
+      group: helm.toolkit.fluxcd.io
+      kind: HelmRelease
+      name: orthanc
+      namespace: orthanc
+    patch: |-
+      - op: replace
+        path: /spec/values/boards
+        value:
+          - owner: petebeegle-lab
+            project: 2
+            repos: [orthanc-sandbox]

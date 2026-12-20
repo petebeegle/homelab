@@ -1,0 +1,12 @@
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: orthanc-claude-token-onepassword
+  namespace: orthanc
+  labels:
+    app.kubernetes.io/managed-by: onepassword-operator
+    homelab.petebeegle.com/legacy-secret: orthanc-claude-token
+type: Opaque
+spec:
+  itemPath: "vaults/dic43ai4wt5e7vezs454whfrpu/items/z64bapsszdxsmxgyaqif6vqp4e"

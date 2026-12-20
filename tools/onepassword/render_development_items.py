@@ -26,13 +26,19 @@ EXPECTED_OUTPUTS = {
     ("immich", "immich-secrets"): Path(
         "kubernetes/apps/immich/branch/onepassword-items/configuration.yaml"
     ),
+    ("orthanc", "orthanc-claude-token"): Path(
+        "kubernetes/apps/orthanc/development/onepassword-items/claude-token.yaml"
+    ),
+    ("orthanc", "orthanc-github-app"): Path(
+        "kubernetes/apps/orthanc/development/onepassword-items/github-app.yaml"
+    ),
 }
 
 
 def load_development_inventory(path: Path) -> dict[str, Any]:
     inventory = load_inventory(path)
-    if inventory.get("expected_count") != 3:
-        raise ValueError("development inventory must declare expected_count 3")
+    if inventory.get("expected_count") != 5:
+        raise ValueError("development inventory must declare expected_count 5")
     observed: dict[tuple[str, str], Path] = {}
     for item in inventory["items"]:
         output = item.get("output_path")
