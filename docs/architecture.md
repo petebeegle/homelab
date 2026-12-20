@@ -108,7 +108,7 @@ This document is generated for agentic repo navigation. It records relationships
 | `production` | `app-homepage` | `./kubernetes/apps/homepage` | `gateway`, `metrics-server` | `cluster-vars` | `no` |
 | `production` | `app-immich` | `./kubernetes/apps/immich` | `gateway`, `nfs-csi`, `local-path-provisioner`, `cloudnative-pg`, `authentik` | `cluster-vars` | `no` |
 | `production` | `app-jellyfin` | `./kubernetes/apps/jellyfin` | `gateway`, `nfs-csi`, `local-path-provisioner`, `intel-gpu-device-plugin` | `cluster-vars` | `no` |
-| `production` | `app-orthanc` | `./kubernetes/apps/orthanc` | (none) | `(none)` | `no` |
+| `production` | `app-orthanc` | `./kubernetes/apps/orthanc` | (none) | `cluster-vars` | `no` |
 | `production` | `app-pihole` | `./kubernetes/apps/pihole` | `gateway` | `cluster-vars` | `no` |
 | `production` | `private-apps` | `./kubernetes/clusters/production/apps` | `private-source` | `cluster-vars` | `no` |
 | `production` | `private-source` | `./kubernetes/clusters/production/apps/private/source` | (none) | `(none)` | `no` |
@@ -118,7 +118,7 @@ This document is generated for agentic repo navigation. It records relationships
 | `production` | `app-whoami` | `./kubernetes/apps/whoami` | `gateway` | `cluster-vars` | `no` |
 | `development` | `app-dev-runner` | `./kubernetes/apps/dev-runner` | (none) | `(none)` | `no` |
 | `development` | `app-homepage` | `./kubernetes/apps/homepage/development` | `gateway`, `metrics-server` | `cluster-vars` | `no` |
-| `development` | `app-orthanc` | `./kubernetes/apps/orthanc/development` | `onepassword-operator` | `(none)` | `no` |
+| `development` | `app-orthanc` | `./kubernetes/apps/orthanc/development` | `onepassword-operator` | `cluster-vars` | `no` |
 | `development` | `app-whoami` | `./kubernetes/apps/whoami` | `gateway` | `cluster-vars` | `no` |
 
 ## Kustomize Resource Relationships

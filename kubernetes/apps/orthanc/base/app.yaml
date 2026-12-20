@@ -57,3 +57,16 @@ spec:
       - owner: petebeegle-lab
         project: 1
         repos: [orthanc]
+    # Every comment and PR body orthanc writes links here: Grafana Explore on
+    # Loki, filtered to the run's pod. orthanc fills {job}, {from} and {to}
+    # and encodes nothing else, so the rest is stored URL-encoded. Decoded,
+    # the query is {namespace="orthanc", pod=~"{job}-.*"}. ${cluster_domain}
+    # is Flux's substitution, from cluster-vars.
+    logsURL: "https://monitoring.${cluster_domain}/explore?schemaVersion=1&orgId=1&panes=%7B%22run%22%3A%7B%22datasource%22%3A%22loki%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22loki%22%2C%22uid%22%3A%22loki%22%7D%2C%22expr%22%3A%22%7Bnamespace%3D%5C%22orthanc%5C%22%2C%20pod%3D~%5C%22{job}-.%2A%5C%22%7D%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22{from}%22%2C%22to%22%3A%22{to}%22%7D%7D%7D"
+    metrics:
+      # The chart's controller policy denies ingress by default. Alloy scrapes
+      # pods by their prometheus.io/* annotations, from the alloy namespace.
+      scrapeFrom:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: alloy
+            app.kubernetes.io/name: alloy
