@@ -1,0 +1,59 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: orthanc
+  namespace: flux-system
+spec:
+  type: oci
+  interval: 12h
+  url: oci://ghcr.io/petebeegle-lab/charts
+---
+# orthanc runs Claude Code agents from a GitHub Projects board
+# (https://github.com/petebeegle-lab/orthanc). This is production's board;
+# development's overlay points at orthanc-sandbox.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: orthanc
+  namespace: orthanc
+spec:
+  interval: 30m
+  releaseName: orthanc
+  chart:
+    spec:
+      chart: orthanc
+      version: 0.1.0
+      sourceRef:
+        kind: HelmRepository
+        name: orthanc
+        namespace: flux-system
+      interval: 12h
+  install:
+    # In production the Secrets come from the onepassword-items Kustomization,
+    # which waits for this app. Waiting here for a pod that needs those
+    # Secrets would deadlock the first install; upgrades still wait.
+    disableWait: true
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    github:
+      appID: 6303226
+      appKeySecret:
+        name: orthanc-github-app-onepassword
+        key: private-key
+    claude:
+      tokenSecret:
+        name: orthanc-claude-token-onepassword
+        key: token
+    allowlist:
+      - petebeegle
+    boards:
+      - owner: petebeegle-lab
+        project: 1
+        repos: [orthanc]

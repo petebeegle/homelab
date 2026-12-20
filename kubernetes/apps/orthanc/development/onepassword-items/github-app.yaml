@@ -1,0 +1,12 @@
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: orthanc-github-app-onepassword
+  namespace: orthanc
+  labels:
+    app.kubernetes.io/managed-by: onepassword-operator
+    homelab.petebeegle.com/legacy-secret: orthanc-github-app
+type: Opaque
+spec:
+  itemPath: "vaults/dic43ai4wt5e7vezs454whfrpu/items/ltrpy5sjibmdehfwh5n4pfz5u4"

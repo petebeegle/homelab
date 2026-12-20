@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "expected_count": 19,
   "vault": "cluster production",
   "items": [
     {"namespace":"access-broker","legacy_name":"access-broker-secret","generated_name":"access-broker-secret-onepassword","item_title":"k8s--access-broker--access-broker-secret","type":"Opaque","keys":["AUTHENTIK_TOKEN","DISCORD_APP_ID","DISCORD_CLIENT_SECRET","DISCORD_PUBLIC_KEY","WGEASY_PASSWORD"]},
@@ -18,6 +19,8 @@
     {"namespace":"grafana","legacy_name":"grafana-env","generated_name":"grafana-env-onepassword","item_title":"k8s--grafana--grafana-env","type":"Opaque","keys":["DISCORD_WEBHOOK_URL"]},
     {"namespace":"grafana","legacy_name":"grafana-credentials","generated_name":"grafana-credentials-onepassword","item_title":"k8s--grafana--grafana-credentials","type":"Opaque","keys":["admin-password","admin-user","oauth-client-secret"]},
     {"namespace":"monitoring","legacy_name":"grafana-env","generated_name":"grafana-env-onepassword","item_title":"k8s--monitoring--grafana-env","type":"Opaque","keys":["DISCORD_WEBHOOK_URL"]},
-    {"namespace":"wireguard","legacy_name":"wireguard-env","generated_name":"wireguard-env-onepassword","item_title":"k8s--wireguard--wireguard-env","type":"Opaque","keys":["WG_HOST","WG_PORT"]}
+    {"namespace":"wireguard","legacy_name":"wireguard-env","generated_name":"wireguard-env-onepassword","item_title":"k8s--wireguard--wireguard-env","type":"Opaque","keys":["WG_HOST","WG_PORT"]},
+    {"namespace":"orthanc","legacy_name":"orthanc-claude-token","generated_name":"orthanc-claude-token-onepassword","item_title":"k8s--orthanc--orthanc-claude-token","type":"Opaque","keys":["token"]},
+    {"namespace":"orthanc","legacy_name":"orthanc-github-app","generated_name":"orthanc-github-app-onepassword","item_title":"k8s--orthanc--orthanc-github-app","type":"Opaque","keys":["private-key"]}
   ]
 }
