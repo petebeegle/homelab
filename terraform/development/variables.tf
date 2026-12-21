@@ -100,7 +100,7 @@ variable "kubernetes_version" {
   type        = string
   # Matches the nodes; Renovate offers patch releases. Applying it is the upgrade; do not use
   # talosctl upgrade-k8s (docs/runbooks/upgrade-talos.md).
-  default = "v1.35.0"
+  default = "v1.35.12"
 }
 
 variable "kubeconfig_output_path" {
