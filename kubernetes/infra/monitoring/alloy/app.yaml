@@ -48,7 +48,10 @@ spec:
           memory: 128Mi
         limits:
           cpu: 500m
-          memory: 512Mi
+          # Alloy sets GOMEMLIMIT to 90% of this. At 512Mi the busiest node's Alloy hit
+          # that ceiling, pinned its CPU and stopped shipping logs
+          # (tools/tests/test_alloy_resources.py).
+          memory: 1Gi
       configMap:
         create: false
         name: alloy-config

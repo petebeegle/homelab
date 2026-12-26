@@ -8,7 +8,7 @@ spec:
   interval: 12h
   url: oci://ghcr.io/immich-app/immich-charts/immich
   ref:
-    tag: 0.13.2
+    tag: 0.13.4
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -19,12 +19,17 @@ spec:
   interval: 5m
   timeout: 20m
   releaseName: immich
+  # Helm v4.3.3 refuses the chart's external schema $ref (bjw-s common on
+  # raw.githubusercontent.com). Drop both settings once immich-charts#428 ships an
+  # inlined schema; see docs/decisions.md.
   install:
     crds: CreateReplace
+    disableSchemaValidation: true
     remediation:
       retries: 3
   upgrade:
     crds: CreateReplace
+    disableSchemaValidation: true
     remediation:
       retries: 3
       remediateLastFailure: true

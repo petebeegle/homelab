@@ -177,7 +177,7 @@ spec:
       noDataState: NoData
       execErrState: Error
       annotations:
-        description: "{{ $values.B.Value }} container(s) are waiting for reasons other than ContainerCreating."
+        description: "{{ $values.B.Value }} container(s) are waiting for reasons other than ContainerCreating or PodInitializing."
         summary: Kubernetes containers are stuck waiting
         runbook: "Start with: kubectl get pods -A; kubectl describe pod -n <namespace> <pod>; kubectl logs -n <namespace> <pod> --previous --tail=100"
       labels:
@@ -190,7 +190,7 @@ spec:
             to: 0
           datasourceUid: prometheus
           model:
-            expr: sum(kube_pod_container_status_waiting_reason{reason!="ContainerCreating"} > bool 0) OR sum(kube_pod_container_status_waiting{reason!="ContainerCreating"} > bool 0) OR vector(0)
+            expr: sum((kube_pod_container_status_waiting == 1) unless on (exported_namespace, pod, container) (kube_pod_container_status_waiting_reason{reason=~"ContainerCreating|PodInitializing"} == 1)) OR vector(0)
             refId: A
         - refId: B
           relativeTimeRange:

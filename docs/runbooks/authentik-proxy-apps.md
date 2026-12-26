@@ -100,7 +100,7 @@ In 1Password, open item `k8s--authentik--private-authentik-blueprints` in vault
 Preserve every existing entry. Do not copy the value into chat, Git, shell
 arguments or logs.
 
-Production polls 1Password hourly. To pick the change up now, request a
+Production polls 1Password every two hours. To pick the change up now, request a
 refresh of that one item ([1Password operator](./onepassword-operator.md)):
 
 ```bash

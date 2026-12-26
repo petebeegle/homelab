@@ -60,7 +60,9 @@ Grafana rule group `ci-runner` (`kubernetes/infra/monitoring/grafana/alerting/al
 `dev-probe` (`kubernetes/apps/ci-runner/dev-probe.yaml`) runs every 10 minutes under
 the runner's network policy and `dev-runner` account. It checks development's API
 server (`/readyz`), that every Flux Kustomization there is Ready, and that
-`whoami.dev.lab.petebeegle.com` answers 200, then logs one line:
+`whoami.dev.lab.petebeegle.com` answers 200. It tries for up to a minute, because Flux
+marks a Kustomization not Ready for a few seconds on every routine reconcile, then logs
+one line with the last result:
 
 ```logql
 {namespace="ci-runner", app="dev-probe"} |= "DEV_PROBE"
@@ -96,8 +98,8 @@ copied into the "cluster production" vault as the Document item
 2. Build a kubeconfig from it into an ignored path (server
    `https://192.168.30.170:6443`, the Secret's `ca.crt` and `token`), without
    printing it, and replace the 1Password document's file.
-3. The operator refreshes the production Secret within its polling interval (one
-   hour), or annotate the `dev-runner-kubeconfig` OnePasswordItem in `ci-runner` to
+3. The operator refreshes the production Secret within its polling interval (two
+   hours), or annotate the `dev-runner-kubeconfig` OnePasswordItem in `ci-runner` to
    refresh it now. The next runner pod mounts the new file.
 
 The GitHub App credentials are the `github_arc` item in the same vault.

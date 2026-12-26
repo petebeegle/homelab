@@ -23,11 +23,11 @@ class RenderProductionItemsTest(unittest.TestCase):
         cls.module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.module)
 
-    def test_production_inventory_has_all_seventeen_unique_pairs(self) -> None:
+    def test_production_inventory_has_all_nineteen_unique_pairs(self) -> None:
         inventory = self.module.load_inventory(INVENTORY_PATH)
-        self.assertEqual(17, len(inventory["items"]))
+        self.assertEqual(19, len(inventory["items"]))
         pairs = {(item["namespace"], item["legacy_name"]) for item in inventory["items"]}
-        self.assertEqual(17, len(pairs))
+        self.assertEqual(19, len(pairs))
 
     def test_render_contains_ids_and_never_values_or_titles_in_item_path(self) -> None:
         sentinel = "resolver-secret-sentinel"

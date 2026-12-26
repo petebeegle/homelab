@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "expected_count": 3,
+  "expected_count": 5,
   "vault": "cluster development",
   "items": [
     {
@@ -29,6 +29,8 @@
       "type": "Opaque",
       "keys": ["immich-config.yaml"],
       "output_path": "kubernetes/apps/immich/branch/onepassword-items/configuration.yaml"
-    }
+    },
+    {"namespace":"orthanc","legacy_name":"orthanc-claude-token","generated_name":"orthanc-claude-token-onepassword","item_title":"k8s--orthanc--orthanc-claude-token","type":"Opaque","keys":["token"],"output_path":"kubernetes/apps/orthanc/development/onepassword-items/claude-token.yaml"},
+    {"namespace":"orthanc","legacy_name":"orthanc-github-app","generated_name":"orthanc-github-app-onepassword","item_title":"k8s--orthanc--orthanc-github-app","type":"Opaque","keys":["private-key"],"output_path":"kubernetes/apps/orthanc/development/onepassword-items/github-app.yaml"}
   ]
 }

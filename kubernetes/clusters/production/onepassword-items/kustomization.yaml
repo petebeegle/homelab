@@ -15,6 +15,8 @@ resources:
   - immich--immich-secrets-onepassword.yaml
   - jellyfin--jellyfin-secrets-onepassword.yaml
   - monitoring--grafana-env-onepassword.yaml
+  - orthanc--orthanc-claude-token-onepassword.yaml
+  - orthanc--orthanc-github-app-onepassword.yaml
   - pihole--pihole-admin-password-onepassword.yaml
   - renovate--renovate-secret-onepassword.yaml
   - valheim--valheim-secret-onepassword.yaml

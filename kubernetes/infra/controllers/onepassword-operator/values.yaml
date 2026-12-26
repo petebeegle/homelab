@@ -2,7 +2,7 @@ connect:
   create: false
 operator:
   create: true
-  version: "1.12.0"
+  version: "1.12.1"
   authMethod: service-account
   serviceAccountToken:
     name: onepassword-service-account-token

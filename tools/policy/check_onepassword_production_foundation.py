@@ -49,8 +49,8 @@ def check_operator_polling_interval(root: Path) -> list[str]:
     )
     errors += require(
         production,
-        r'(?m)^      ONEPASSWORD_POLLING_INTERVAL: "3600"$',
-        "production operator polling interval must be 3600 seconds",
+        r'(?m)^      ONEPASSWORD_POLLING_INTERVAL: "7200"$',
+        "production operator polling interval must be 7200 seconds",
     )
     errors += require(
         development,
@@ -58,6 +58,13 @@ def check_operator_polling_interval(root: Path) -> list[str]:
         "development operator polling interval must use the manual-refresh 31536000-second value",
     )
     return errors
+
+
+def alert_rule(alerts: str, uid: str) -> str:
+    """The text of one rule in a GrafanaAlertRuleGroup, up to the next rule."""
+    if f"uid: {uid}\n" not in alerts:
+        return ""
+    return alerts.split(f"uid: {uid}\n", 1)[1].split("\n    - uid:", 1)[0]
 
 
 def check_repository(root: Path) -> list[str]:
@@ -85,10 +92,12 @@ def check_repository(root: Path) -> list[str]:
     errors += require(alerts, r'absent\(kube_deployment_spec_replicas\{exported_namespace="onepassword-system",deployment="onepassword-connect-operator"\}\)', "operator alert must detect a missing live Deployment")
     errors += require(alerts, r"uid: onepassword-item-unready", "item-unready alert is missing")
     errors += require(alerts, r'onepassword_item_info\{ready!="True"\}', "item alert must detect every non-True Ready state")
-    if alerts.count("for: 10m") != 2:
-        errors.append("both 1Password alerts must use a ten-minute pending duration")
-    if alerts.count("execErrState: Error") != 2:
-        errors.append("both 1Password alerts must surface evaluation errors")
+    for uid in ("onepassword-operator-unavailable", "onepassword-item-unready"):
+        rule = alert_rule(alerts, uid)
+        if "for: 10m" not in rule:
+            errors.append(f"{uid} must use a ten-minute pending duration")
+        if "execErrState: Error" not in rule:
+            errors.append(f"{uid} must surface evaluation errors")
 
     return errors
 

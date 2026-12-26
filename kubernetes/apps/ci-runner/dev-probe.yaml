@@ -1,9 +1,9 @@
 ---
 # Watches the development cluster from production (#522 A0). Development has no monitoring
 # stack, so this is its health signal: every 10 minutes it checks the API server, that every
-# Flux Kustomization is Ready, and that a route answers through development's gateway, then
-# logs one DEV_PROBE line. Grafana alerts when no "status=ok" line arrives for 45 minutes
-# (kubernetes/infra/monitoring/grafana/alerting/alert-rules-ci-runner.yaml).
+# Flux Kustomization is Ready, and that a route answers through development's gateway, trying
+# for up to a minute, then logs one DEV_PROBE line. Grafana alerts when no "status=ok" line
+# arrives for 45 minutes (kubernetes/infra/monitoring/grafana/alerting/alert-rules-ci-runner.yaml).
 # It runs under the runner's egress policy and acts as the same dev-runner account.
 apiVersion: batch/v1
 kind: CronJob
@@ -24,7 +24,7 @@ spec:
         app: dev-probe
     spec:
       backoffLimit: 0
-      activeDeadlineSeconds: 120
+      activeDeadlineSeconds: 180
       ttlSecondsAfterFinished: 3600
       template:
         metadata:
@@ -50,19 +50,29 @@ spec:
                 - |
                   set -u
                   kc=/var/run/dev-cluster/kubeconfig
-                  api=failed
-                  kubectl --kubeconfig "$kc" --request-timeout=15s get --raw /readyz >/dev/null 2>&1 && api=ok
-                  not_ready=unknown
-                  if states=$(kubectl --kubeconfig "$kc" --request-timeout=15s -n flux-system \
-                      get kustomizations.kustomize.toolkit.fluxcd.io \
-                      -o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' 2>/dev/null); then
-                    not_ready=$(printf '%s\n' "$states" | grep -c -v '^True$' || true)
-                  fi
-                  route=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 https://whoami.dev.lab.petebeegle.com/ || true)
-                  status=failed
-                  if [ "$api" = ok ] && [ "$not_ready" = 0 ] && [ "$route" = 200 ]; then status=ok; fi
+                  # Flux sets Ready to Unknown during every routine reconcile, so look again until
+                  # everything is good at once. Something really broken never gets there.
+                  while :; do
+                    api=failed
+                    kubectl --kubeconfig "$kc" --request-timeout=15s get --raw /readyz >/dev/null 2>&1 && api=ok
+                    not_ready=unknown
+                    if states=$(kubectl --kubeconfig "$kc" --request-timeout=15s -n flux-system \
+                        get kustomizations.kustomize.toolkit.fluxcd.io \
+                        -o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' 2>/dev/null); then
+                      not_ready=$(printf '%s\n' "$states" | grep -c -v '^True$' || true)
+                    fi
+                    route=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 https://whoami.dev.lab.petebeegle.com/ || true)
+                    status=failed
+                    if [ "$api" = ok ] && [ "$not_ready" = 0 ] && [ "$route" = 200 ]; then status=ok; fi
+                    if [ "$status" = ok ] || [ "$SECONDS" -ge "$RETRY_SECONDS" ]; then break; fi
+                    sleep 3
+                  done
                   echo "DEV_PROBE status=$status api=$api kustomizations_not_ready=$not_ready route=$route"
                   [ "$status" = ok ]
+              env:
+                # activeDeadlineSeconds must leave room for one more attempt after this.
+                - name: RETRY_SECONDS
+                  value: "60"
               securityContext:
                 allowPrivilegeEscalation: false
                 capabilities:

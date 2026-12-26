@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - crds.yaml
   - onepassword-operator.yaml
+  - onepassword-ratelimit-probe.yaml
   - cert-manager.yaml
   - local-path-provisioner.yaml
   - cloudnative-pg.yaml
