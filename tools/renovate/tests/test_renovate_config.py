@@ -280,6 +280,119 @@ class KubernetesVersionTest(unittest.TestCase):
         self.assertTrue(separated, "kubernetes/kubernetes needs separateMinorPatch: true")
 
 
+class GatewayApiTest(unittest.TestCase):
+    """Gateway API CRDs are installed by Flux and, at bootstrap, by Talos."""
+
+    DEP = "kubernetes-sigs/gateway-api"
+    FILES = (
+        "kubernetes/infra/crds/kustomization.yaml",
+        "terraform/modules/talos-bootstrap/templates/control_plane.yaml.tftpl",
+    )
+    PIN = re.compile(r"kubernetes-sigs/gateway-api/(v\d+\.\d+\.\d+)/")
+
+    def pins(self) -> dict[str, set[str]]:
+        return {name: set(self.PIN.findall((REPO_ROOT / name).read_text(encoding="utf-8"))) for name in self.FILES}
+
+    def test_flux_and_the_talos_bootstrap_install_the_same_version(self) -> None:
+        pins = self.pins()
+        for name, versions in pins.items():
+            with self.subTest(file=name):
+                self.assertEqual(len(versions), 1, f"{name} pins {sorted(versions)}")
+        self.assertEqual(len(set().union(*pins.values())), 1, pins)
+
+    def test_renovate_stays_below_the_minor_cilium_does_not_know(self) -> None:
+        # Cilium implements the Gateway API it is built against (sigs.k8s.io/gateway-api
+        # in its go.mod); CRDs newer than that can carry fields it ignores. Raise the
+        # cap together with the Cilium chart.
+        caps = [
+            rule["allowedVersions"]
+            for rule in config().get("packageRules", [])
+            if self.DEP in rule.get("matchPackageNames", []) and "allowedVersions" in rule
+        ]
+        self.assertEqual(len(caps), 1, caps)
+        match = re.fullmatch(r"<(\d+)\.(\d+)\.0", caps[0])
+        self.assertTrue(match, caps[0])
+        pinned = next(iter(set().union(*self.pins().values())))
+        major, minor = (int(x) for x in pinned.lstrip("v").split(".")[:2])
+        self.assertLess((major, minor), (int(match.group(1)), int(match.group(2))))
+
+
+class OnePasswordOperatorTest(unittest.TestCase):
+    """The connect chart's operator.version is pinned in our values, apart from the chart
+    version; without a manager it stayed at 1.12.0 past 1.12.1's CA security fix."""
+
+    VALUES = "kubernetes/infra/controllers/onepassword-operator/values.yaml"
+    DEP = "docker.io/1password/onepassword-operator"
+
+    def pinned(self) -> str:
+        text = (REPO_ROOT / self.VALUES).read_text(encoding="utf-8")
+        match = re.search(r'(?m)^operator:\n(?:  .*\n)*?  version: "([^"]+)"', text)
+        assert match, "operator.version not found"
+        return match.group(1)
+
+    def test_renovate_reads_the_operator_version(self) -> None:
+        text = (REPO_ROOT / self.VALUES).read_text(encoding="utf-8")
+        found = {
+            match.group("currentValue")
+            for manager in config().get("customManagers", [])
+            if manager.get("depNameTemplate") == self.DEP
+            and any(python_regex(p).search(self.VALUES) for p in manager["managerFilePatterns"])
+            for string in manager["matchStrings"]
+            for match in python_regex(string).finditer(text)
+        }
+        self.assertEqual(found, {self.pinned()})
+
+
+def flux_documents() -> list[tuple[str, str]]:
+    documents = []
+    for path in sorted((REPO_ROOT / "kubernetes").rglob("*.yaml")):
+        for document in path.read_text(encoding="utf-8").split("\n---"):
+            documents.append((path.relative_to(REPO_ROOT).as_posix(), document))
+    return documents
+
+
+def metadata_field(document: str, field: str) -> str | None:
+    block = re.search(r"(?ms)^metadata:\n((?:  .*\n?)*)", document)
+    match = block and re.search(rf"(?m)^  {field}: *\"?([^\"\s]+)", block.group(1))
+    return match.group(1) if match else None
+
+
+class HelmReleaseSourceTest(unittest.TestCase):
+    """Renovate's flux manager pairs a HelmRelease with its HelmRepository by the literal
+    name and namespace in Git. A repository whose namespace only a kustomization adds is
+    invisible to it, so the chart version is never updated (grafana-operator sat at 5.25.0
+    while its CRDs were tracked)."""
+
+    SOURCE = re.compile(
+        r"(?ms)^      sourceRef:\n        kind: HelmRepository\n        name: (\S+)\n(?:        namespace: (\S+)\n)?"
+    )
+
+    def test_every_helm_release_names_a_repository_defined_with_that_namespace(self) -> None:
+        documents = flux_documents()
+        repositories = {
+            (metadata_field(doc, "name"), metadata_field(doc, "namespace"))
+            for _, doc in documents
+            if re.search(r"(?m)^kind: HelmRepository$", doc)
+        }
+        for path, doc in documents:
+            if not re.search(r"(?m)^kind: HelmRelease$", doc):
+                continue
+            source = self.SOURCE.search(doc)
+            if not source:
+                continue
+            wanted = (source.group(1), source.group(2) or metadata_field(doc, "namespace"))
+            with self.subTest(file=path, release=metadata_field(doc, "name")):
+                self.assertIn(wanted, repositories)
+
+    def test_grafana_operator_chart_and_crds_update_together(self) -> None:
+        groups = {
+            rule.get("groupName")
+            for rule in config().get("packageRules", [])
+            if {"grafana-operator", "grafana/grafana-operator"} <= set(rule.get("matchPackageNames", []))
+        }
+        self.assertTrue(groups - {None}, "no group holds both the chart and its CRDs")
+
+
 class FluxCliTest(unittest.TestCase):
     DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 

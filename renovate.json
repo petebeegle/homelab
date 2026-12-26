@@ -70,6 +70,19 @@
     },
     {
       "customType": "regex",
+      "description": "The connect chart's operator.version is pinned in our values, separately from the chart version.",
+      "managerFilePatterns": [
+        "/(?:^|/)kubernetes/infra/controllers/onepassword-operator/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "operator:\\n(?:  [^\\n]*\\n)*?  version: \"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "docker.io/1password/onepassword-operator",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": [
         "/(?:^|/)terraform/modules/talos-bootstrap/network.tf$/"
       ],
@@ -124,6 +137,21 @@
     ]
   },
   "packageRules": [
+    {
+      "description": "The grafana-operator chart and its CRDs (kubernetes/infra/crds/grafana) must move together.",
+      "groupName": "grafana-operator",
+      "matchPackageNames": [
+        "grafana-operator",
+        "grafana/grafana-operator"
+      ]
+    },
+    {
+      "description": "Gateway API CRDs stay within the version Cilium is built against (sigs.k8s.io/gateway-api in Cilium's go.mod: v1.6 for Cilium 1.20). Raise this with the Cilium chart.",
+      "matchPackageNames": [
+        "kubernetes-sigs/gateway-api"
+      ],
+      "allowedVersions": "<1.7.0"
+    },
     {
       "description": "Propose the newest Kubernetes patch on its own; otherwise the only candidate is the newest minor, which the next rule disables.",
       "matchPackageNames": [

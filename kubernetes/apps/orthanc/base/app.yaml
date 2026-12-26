@@ -1,0 +1,78 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: orthanc
+  namespace: flux-system
+spec:
+  type: oci
+  interval: 12h
+  url: oci://ghcr.io/petebeegle-lab/charts
+---
+# orthanc runs Claude Code agents from a GitHub Projects board
+# (https://github.com/petebeegle-lab/orthanc). This is production's board;
+# development's overlay points at orthanc-sandbox.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: orthanc
+  namespace: orthanc
+spec:
+  interval: 30m
+  releaseName: orthanc
+  chart:
+    spec:
+      chart: orthanc
+      version: 0.3.0
+      sourceRef:
+        kind: HelmRepository
+        name: orthanc
+        namespace: flux-system
+      interval: 12h
+  install:
+    # In production the Secrets come from the onepassword-items Kustomization,
+    # which waits for this app. Waiting here for a pod that needs those
+    # Secrets would deadlock the first install; upgrades still wait.
+    disableWait: true
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    github:
+      appID: 6303226
+      appKeySecret:
+        name: orthanc-github-app-onepassword
+        key: private-key
+    claude:
+      tokenSecret:
+        name: orthanc-claude-token-onepassword
+        key: token
+    allowlist:
+      - petebeegle
+    boards:
+      - owner: petebeegle-lab
+        project: 1
+        repos: [orthanc]
+    # Every comment and PR body orthanc writes links here: Grafana Explore on
+    # Loki, filtered to the run's pod. orthanc fills {job}, {from} and {to}
+    # and encodes nothing else, so the rest is stored URL-encoded. Decoded,
+    # the query is {namespace="orthanc", pod=~"{job}-.*"}. ${cluster_domain}
+    # is Flux's substitution, from cluster-vars.
+    logsURL: "https://monitoring.${cluster_domain}/explore?schemaVersion=1&orgId=1&panes=%7B%22run%22%3A%7B%22datasource%22%3A%22loki%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22loki%22%2C%22uid%22%3A%22loki%22%7D%2C%22expr%22%3A%22%7Bnamespace%3D%5C%22orthanc%5C%22%2C%20pod%3D~%5C%22{job}-.%2A%5C%22%7D%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22{from}%22%2C%22to%22%3A%22{to}%22%7D%7D%7D"
+    metrics:
+      # The chart's controller policy denies ingress by default. Alloy scrapes
+      # pods by their prometheus.io/* annotations, from the alloy namespace.
+      scrapeFrom:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: alloy
+            app.kubernetes.io/name: alloy
+    networkPolicy:
+      # The docs site in orthanc's own repository is an npm project. Without
+      # the registry a run can't update its lockfile or build it. This applies
+      # to every run on the board.
+      extraAgentFQDNs:
+        - registry.npmjs.org

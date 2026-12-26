@@ -17,4 +17,5 @@ resources:
   - access-broker.yaml
   - ci-runner.yaml
   - devbox.yaml
+  - orthanc.yaml
   - private

@@ -64,7 +64,9 @@ Grafana shows dashboards and runs alert rules.
 | Mimir out of memory | Raise the memory limits in the HelmRelease values; reduce the initial metric burst on restart |
 | Loki ingestion errors | Storage backend (MinIO) connectivity and bucket permissions |
 | No metrics in Grafana | Alloy is scraping the target (the Service or pod needs `prometheus.io/scrape: "true"`) and the discovery config in `kubernetes/infra/monitoring/alloy/config/config.alloy` is right |
+| One Alloy pod not Ready, its CPU at the limit, and a node's logs missing from Loki | Compare the pod's memory with GOMEMLIMIT (90% of its limit, logged as `GOMEMLIMIT is updated`). Near it, Go garbage-collects without pause. Restart the pod (`kubectl -n alloy delete pod <pod>`), then raise the memory limit in `kubernetes/infra/monitoring/alloy/app.yaml` if it climbs back |
 | Alloy not forwarding | The Mimir and Loki endpoint URLs and auth in `config.alloy` |
+| An alert on a `kube_*` metric never fires, or reads 0 with no series behind it | kube-state-metrics series carry `namespace="monitoring"` (where it runs); the object's namespace is `exported_namespace`. Select on `exported_namespace`, and evaluate the expression without `OR vector(0)` to see that it matches series (`tools/tests/test_alert_rules_kube_state_namespace.py`) |
 | Alert fired but no Discord message | Grafana alert state, then the `pretty-discord-alerts` relay: [discord-alert-delivery-health](./runbooks/discord-alert-delivery-health.md) |
 
 ## Talos
@@ -95,6 +97,7 @@ Upgrades: [upgrade-talos](./runbooks/upgrade-talos.md).
 | Symptom | Cause and fix |
 |---------|---------------|
 | Upgrade fails with `server-side apply failed ... webhooks[n].sideEffects: Required value`, then rolls back | The new chart drops a webhook entry whose CA bundle cert-manager's cainjector injects. Cainjector still owns part of the entry, so server-side apply leaves a stub. Set `spec.upgrade.serverSideApply: disabled` on the HelmRelease (see the intel operator) |
+| `helm template`, Flux render or a HelmRelease fails with `values don't meet the specifications of the schema(s)` and `external schema $ref resolution is not supported: https://...` | Since v4.3.3, Helm refuses a chart schema `$ref` that points outside the chart. Bump to a chart release with an inlined schema if there is one. If not, set `disableSchemaValidation: true` under both `install` and `upgrade` for that release only, and list it in `tools/tests/test_helm_schema_validation.py`; see [decisions](./decisions.md#helm-validates-every-charts-values-schema-except-immichs) |
 | A cluster apply stops at `terraform_data.bootstrap_script` with `flux CLI is vX but the cluster runs Flux vY` | `terraform/scripts/flux-install.sh` refuses to run `flux bootstrap` with a CLI that differs from the cluster's Flux. Bootstrap would install the CLI's Flux and commit `gotk-components.yaml` straight to `main`. Install the flux CLI version the cluster runs (`kubectl -n flux-system get deploy source-controller -o jsonpath='{.metadata.labels.app\.kubernetes\.io/version}'`) and re-run; upgrade Flux itself through the Renovate `fluxcd` PR |
 
 ## Apps

@@ -243,7 +243,7 @@ spec:
             to: 0
           datasourceUid: prometheus
           model:
-            expr: sum(kube_daemonset_status_desired_number_scheduled{namespace="alloy"} - kube_daemonset_status_number_ready{namespace="alloy"}) OR vector(0)
+            expr: sum(kube_daemonset_status_desired_number_scheduled{exported_namespace="alloy"} - kube_daemonset_status_number_ready{exported_namespace="alloy"}) OR vector(0)
             refId: A
         - refId: B
           relativeTimeRange:
@@ -349,7 +349,7 @@ spec:
             to: 0
           datasourceUid: prometheus
           model:
-            expr: sum(kube_deployment_spec_replicas{namespace="grafana",deployment="grafana"} - kube_deployment_status_replicas_available{namespace="grafana",deployment="grafana"}) OR vector(0)
+            expr: sum(kube_deployment_spec_replicas{exported_namespace="grafana",deployment="grafana"} - kube_deployment_status_replicas_available{exported_namespace="grafana",deployment="grafana"}) OR vector(0)
             refId: A
         - refId: B
           relativeTimeRange:

@@ -63,6 +63,12 @@ configMapGenerator:
       - dashboard.json=devbox-dashboard.json
     options:
       disableNameSuffixHash: true
+  - name: orthanc-dashboard
+    namespace: grafana
+    files:
+      - dashboard.json=orthanc-dashboard.json
+    options:
+      disableNameSuffixHash: true
 resources:
   - proxmox-dashboard.yaml
   - flux-dashboard.yaml
@@ -75,3 +81,4 @@ resources:
   - synthetic-smoke-dashboard.yaml
   - monitoring-radar-dashboard.yaml
   - devbox-dashboard.yaml
+  - orthanc-dashboard.yaml

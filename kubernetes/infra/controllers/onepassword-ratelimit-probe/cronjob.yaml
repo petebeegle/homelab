@@ -1,0 +1,77 @@
+---
+# Logs the 1Password rate limits of the operator's own token every 15 minutes, so Grafana
+# can warn before the account's shared 1000 reads/day run out
+# (kubernetes/infra/monitoring/grafana/alerting/alert-rules-onepassword.yaml). Checking the
+# limits costs no requests. Production only: development has no log collection, and the
+# account limit is the same for both clusters.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: onepassword-ratelimit-probe
+  namespace: onepassword-system
+  labels:
+    app: onepassword-ratelimit-probe
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app: onepassword-ratelimit-probe
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app: onepassword-ratelimit-probe
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: probe
+              image: docker.io/1password/op:2.44.0@sha256:c10e5bcacebcfe076103a1346db6844b40951ddefb6c9c74b0f54ef7c0892a53
+              command: ["bash", "/probe/probe.sh"]
+              env:
+                # op keeps its config under $HOME; the root filesystem is read-only.
+                - name: HOME
+                  value: /tmp
+                - name: OP_SERVICE_ACCOUNT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: onepassword-service-account-token
+                      key: token
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: probe
+                  mountPath: /probe
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: probe
+              configMap:
+                name: onepassword-ratelimit-probe
+            - name: tmp
+              emptyDir:
+                sizeLimit: 16Mi
