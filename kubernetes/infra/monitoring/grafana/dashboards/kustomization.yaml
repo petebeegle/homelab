@@ -57,6 +57,12 @@ configMapGenerator:
       - dashboard.json=monitoring-radar-dashboard.json
     options:
       disableNameSuffixHash: true
+  - name: orthanc-dashboard
+    namespace: grafana
+    files:
+      - dashboard.json=orthanc-dashboard.json
+    options:
+      disableNameSuffixHash: true
 resources:
   - proxmox-dashboard.yaml
   - flux-dashboard.yaml
@@ -68,3 +74,4 @@ resources:
   - observability-health-dashboard.yaml
   - synthetic-smoke-dashboard.yaml
   - monitoring-radar-dashboard.yaml
+  - orthanc-dashboard.yaml
