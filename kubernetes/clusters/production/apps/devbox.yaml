@@ -21,3 +21,4 @@ spec:
   dependsOn:
     - name: onepassword-operator
     - name: nfs-csi
+    - name: tetragon

@@ -7,3 +7,4 @@ resources:
   - onepassword-items.yaml
   - pvc.yaml
   - deployment.yaml
+  - tracing-policy.yaml
