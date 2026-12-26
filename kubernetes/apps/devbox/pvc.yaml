@@ -1,0 +1,16 @@
+---
+# Home (Claude and GitHub sign-ins, caches) and /workspaces (the clone and its worktrees). On the
+# NAS so the pod can move between workers. reclaimPolicy Retain keeps it if the claim is deleted;
+# the NAS itself is not backed up (#555), so push work rather than leave it here.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: devbox-data
+  namespace: devbox
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: nfs-csi-storage
+  resources:
+    requests:
+      storage: 50Gi

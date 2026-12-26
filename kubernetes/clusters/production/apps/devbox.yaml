@@ -1,0 +1,23 @@
+---
+# Suspended until .github/workflows/devbox-image.yml has pushed an image and a follow-up change
+# pins it by digest in kubernetes/apps/devbox/deployment.yaml (docs/runbooks/devbox.md).
+# Its own Kustomization, so a change elsewhere never restarts the box mid-session.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app-devbox
+  namespace: flux-system
+spec:
+  suspend: true
+  interval: 5m
+  retryInterval: 2m
+  path: ./kubernetes/apps/devbox
+  prune: true
+  wait: true
+  timeout: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: onepassword-operator
+    - name: nfs-csi
