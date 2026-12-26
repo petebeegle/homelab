@@ -20,3 +20,26 @@ patches:
           - owner: petebeegle-lab
             project: 2
             repos: [orthanc-sandbox]
+      # 0.5.0 is proven here before production moves to it.
+      - op: replace
+        path: /spec/chart/spec/version
+        value: 0.5.0
+      # The retro opens its pull requests on the real labContext repository.
+      # Close the ones from orthanc-sandbox cards without merging them.
+      - op: add
+        path: /spec/values/retro
+        value:
+          enabled: true
+      # k8s-concise-hare is a slow production node, so this changes nothing in
+      # development. It is here to prove that agent Jobs carry the rule.
+      - op: add
+        path: /spec/values/agent
+        value:
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: NotIn
+                        values: [k8s-concise-hare]
