@@ -70,3 +70,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: alloy
             app.kubernetes.io/name: alloy
+    networkPolicy:
+      # The docs site in orthanc's own repository is an npm project. Without
+      # the registry a run can't update its lockfile or build it. This applies
+      # to every run on the board.
+      extraAgentFQDNs:
+        - registry.npmjs.org
