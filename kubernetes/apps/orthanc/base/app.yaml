@@ -57,6 +57,10 @@ spec:
       - owner: petebeegle-lab
         project: 1
         repos: [orthanc]
+    # Every run is given this repository's shared notes and skills, read-only.
+    # No new run starts while orthanc can't read it, so the GitHub App needs
+    # access to it.
+    labContext: petebeegle-lab/context
     # Every comment and PR body orthanc writes links here: Grafana Explore on
     # Loki, filtered to the run's pod. orthanc fills {job}, {from} and {to}
     # and encodes nothing else, so the rest is stored URL-encoded. Decoded,
