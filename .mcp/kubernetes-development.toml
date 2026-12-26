@@ -1,4 +1,4 @@
-# kubernetes-mcp-server settings, loaded with --config by .mcp.json and
+# kubernetes-mcp-server settings for the development cluster, loaded by .mcp.json and
 # .codex/config.toml. Run agent sessions from the repository root so this
 # relative path resolves.
 #

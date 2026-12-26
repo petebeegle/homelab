@@ -72,8 +72,10 @@ Synology NFS, Grafana/Loki/Mimir/Alloy.
 
 ## Tool Routing
 
-- Use Kubernetes API or Kubernetes MCP for resource CRUD, pod logs, events, Flux
-  CRDs, HelmRelease status, and Kustomization status.
+- Use Kubernetes API or the Kubernetes MCP server for the cluster
+  (`kubernetes-development`, or `kubernetes-production`, which is read-only) for
+  resource CRUD, pod logs, events, Flux CRDs, HelmRelease status, and
+  Kustomization status.
 - Use the Grafana API for metrics, logs, dashboards, alert rules, and
   datasource checks.
 - Use CLI commands as a fallback when the API or MCP cannot provide the computed

@@ -16,14 +16,16 @@ import check_mcp_config_consistency
 
 
 PINNED = {
-    "kubernetes": "kubernetes-mcp-server@1.2.3",
+    "kubernetes-development": "kubernetes-mcp-server@1.2.3",
+    "kubernetes-production": "kubernetes-mcp-server@1.2.3",
     "terraform": "terraform-mcp-server@0.13.0",
     "context7": "@upstash/context7-mcp@4.7.3",
 }
 
 
-KUBERNETES_CONFIG_ARGS = ["--config", ".mcp/kubernetes.toml"]
+KUBERNETES_COMMAND = 'KUBECONFIG="$HOME/.kube/homelab-{cluster}.config" kubernetes-mcp-server --config .mcp/kubernetes-{cluster}.toml'
 DENY_SECRETS = 'denied_resources = [{ group = "", version = "v1", kind = "Secret" }]\n'
+READ_ONLY = "read_only = true\n"
 
 
 class McpConfigConsistencyTest(unittest.TestCase):
@@ -41,13 +43,14 @@ class McpConfigConsistencyTest(unittest.TestCase):
         *,
         codex_only: dict[str, str] | None = None,
         top_level: dict | None = None,
-        kubernetes_extra: list[str] | None = None,
-        kubernetes_toml: str | None = DENY_SECRETS,
+        kubernetes_command: str = KUBERNETES_COMMAND,
+        kubernetes_toml: str | None = READ_ONLY + DENY_SECRETS,
     ) -> None:
-        extra = KUBERNETES_CONFIG_ARGS if kubernetes_extra is None else kubernetes_extra
-
         def args(name: str, package: str) -> list[str]:
-            return ["-y", package, *(extra if name == "kubernetes" else [])]
+            if name.startswith("kubernetes-"):
+                command = kubernetes_command.replace("{cluster}", name.removeprefix("kubernetes-"))
+                return ["-y", "-p", package, "-c", command]
+            return ["-y", package]
 
         servers = {name: {"type": "stdio", "command": "npx", "args": args(name, package)} for name, package in packages.items()}
         mcp = {"mcpServers": servers, **(top_level or {})}
@@ -55,12 +58,13 @@ class McpConfigConsistencyTest(unittest.TestCase):
         lines = []
         for name, package in {**packages, **(codex_only or {})}.items():
             lines += [f"[mcp_servers.{name}]", 'command = "npx"', f"args = {json.dumps(args(name, package))}", ""]
-        config = self.root / ".mcp" / "kubernetes.toml"
-        config.parent.mkdir(exist_ok=True)
-        if kubernetes_toml is None:
-            config.unlink(missing_ok=True)
-        else:
-            config.write_text(kubernetes_toml, encoding="utf-8")
+        for cluster in ("development", "production"):
+            config = self.root / ".mcp" / f"kubernetes-{cluster}.toml"
+            config.parent.mkdir(exist_ok=True)
+            if kubernetes_toml is None:
+                config.unlink(missing_ok=True)
+            else:
+                config.write_text(kubernetes_toml, encoding="utf-8")
         (self.root / ".codex").mkdir(exist_ok=True)
         (self.root / ".codex" / "config.toml").write_text("\n".join(lines), encoding="utf-8")
 
@@ -75,28 +79,44 @@ class McpConfigConsistencyTest(unittest.TestCase):
         self.assertEqual(self.issues(), [])
 
     def test_reports_a_kubernetes_server_without_a_config_file(self) -> None:
-        self.write(PINNED, kubernetes_extra=[])
-        self.assertReported("kubernetes: no --config file")
+        self.write(PINNED, kubernetes_command=KUBERNETES_COMMAND.split(" --config")[0])
+        self.assertReported("kubernetes-development: no --config file")
 
     def test_reports_a_missing_kubernetes_config_file(self) -> None:
         self.write(PINNED, kubernetes_toml=None)
-        self.assertReported("kubernetes: config file .mcp/kubernetes.toml does not exist")
+        self.assertReported("kubernetes-production: config file .mcp/kubernetes-production.toml does not exist")
 
     def test_reports_a_kubernetes_config_that_does_not_deny_secrets(self) -> None:
         self.write(PINNED, kubernetes_toml='denied_resources = [{ group = "", version = "v1", kind = "ConfigMap" }]\n')
-        self.assertReported("kubernetes: .mcp/kubernetes.toml must deny v1 Secret")
+        self.assertReported("kubernetes-development: .mcp/kubernetes-development.toml must deny v1 Secret")
 
     def test_accepts_a_config_flag_written_with_equals(self) -> None:
-        self.write(PINNED, kubernetes_extra=["--config=.mcp/kubernetes.toml"])
+        self.write(PINNED, kubernetes_command=KUBERNETES_COMMAND.replace("--config ", "--config="))
         self.assertEqual(self.issues(), [])
+
+    def test_reports_a_kubernetes_server_without_its_own_clusters_kubeconfig(self) -> None:
+        # ~/.kube/config has no context, so a server left to find its own never starts,
+        # and one given the other cluster's file acts on the wrong cluster.
+        for command in (
+            "kubernetes-mcp-server --config .mcp/kubernetes-{cluster}.toml",
+            KUBERNETES_COMMAND.replace("homelab-{cluster}", "homelab-development"),
+        ):
+            with self.subTest(command=command):
+                self.write(PINNED, kubernetes_command=command)
+                self.assertReported("kubernetes-production: must set KUBECONFIG to $HOME/.kube/homelab-production.config")
+
+    def test_reports_a_writable_production_server(self) -> None:
+        self.write(PINNED, kubernetes_toml=DENY_SECRETS)
+        self.assertReported("kubernetes-production: .mcp/kubernetes-production.toml must set read_only = true")
+        self.assertFalse(any("kubernetes-development" in issue for issue in self.issues()))
 
     def test_accepts_a_pinned_codex_only_server(self) -> None:
         self.write(PINNED, codex_only={"playwright": "@playwright/mcp@0.0.86"})
         self.assertEqual(self.issues(), [])
 
     def test_reports_latest_tag(self) -> None:
-        self.write({**PINNED, "kubernetes": "kubernetes-mcp-server@latest"})
-        self.assertReported("kubernetes: kubernetes-mcp-server@latest is not pinned")
+        self.write({**PINNED, "kubernetes-production": "kubernetes-mcp-server@latest"})
+        self.assertReported("kubernetes-production: kubernetes-mcp-server@latest is not pinned")
 
     def test_reports_missing_version(self) -> None:
         self.write({**PINNED, "context7": "@upstash/context7-mcp"})

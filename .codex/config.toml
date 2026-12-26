@@ -1,9 +1,13 @@
 [features]
 hooks = true
 
-[mcp_servers.kubernetes]
+[mcp_servers.kubernetes-development]
 command = "npx"
-args = ["-y", "kubernetes-mcp-server@0.1.3", "--config", ".mcp/kubernetes.toml"]
+args = ["-y", "-p", "kubernetes-mcp-server@0.1.3", "-c", 'KUBECONFIG="$HOME/.kube/homelab-development.config" kubernetes-mcp-server --config .mcp/kubernetes-development.toml']
+
+[mcp_servers.kubernetes-production]
+command = "npx"
+args = ["-y", "-p", "kubernetes-mcp-server@0.1.3", "-c", 'KUBECONFIG="$HOME/.kube/homelab-production.config" kubernetes-mcp-server --config .mcp/kubernetes-production.toml']
 
 [mcp_servers.terraform]
 command = "npx"
