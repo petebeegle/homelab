@@ -4,14 +4,16 @@
 The core servers must be configured identically for Claude Code (.mcp.json) and
 Codex (.codex/config.toml), every server must live where its client reads it,
 and every npx-launched package must be pinned to an exact version so a session
-never runs unreviewed code. The Kubernetes server must load a config file that
-denies Secrets. Codex may carry extra servers (for example
+never runs unreviewed code. There is one Kubernetes server per cluster. Each
+names its own cluster's kubeconfig, because ~/.kube/config has no context, and
+loads a config file that denies Secrets; production's is also read-only. Codex may carry extra servers (for example
 playwright) that .mcp.json lacks.
 """
 
 from __future__ import annotations
 
 import re
+import shlex
 import sys
 import tomllib
 from pathlib import Path
@@ -26,7 +28,8 @@ from homelab_tools.reporting import CheckResult
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CORE_SERVERS = ("kubernetes", "terraform", "context7")
+KUBERNETES_SERVERS = {"kubernetes-development": "development", "kubernetes-production": "production"}
+CORE_SERVERS = (*KUBERNETES_SERVERS, "terraform", "context7")
 EXACT_VERSION = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 NPX_OPTIONS_WITH_VALUE = ("-p", "--package", "-c", "--call")
 
@@ -61,28 +64,37 @@ def check(root: Path) -> CheckResult:
         for server, config in servers.items():
             for issue in unpinned(server, config):
                 result.add(f"{source}: {issue}")
-        if "kubernetes" in servers:
-            for issue in kubernetes_secrets_allowed(root, servers["kubernetes"]):
-                result.add(f"{source}: {issue}")
+        for server, cluster in KUBERNETES_SERVERS.items():
+            if server in servers:
+                for issue in kubernetes_issues(root, server, cluster, servers[server]):
+                    result.add(f"{source}: {issue}")
     return result
 
 
-def kubernetes_secrets_allowed(root: Path, config: dict[str, Any]) -> list[str]:
-    """The Kubernetes server must load a config file that denies Secrets, so no
-    tool, read or list, can return Secret values to an agent."""
-    path = option_value(config.get("args", []), "--config")
+def kubernetes_issues(root: Path, server: str, cluster: str, config: dict[str, Any]) -> list[str]:
+    """The server runs through `npx -c`, whose shell expands $HOME in both
+    clients. Its config file must deny Secrets, so no tool, read or list, can
+    return Secret values to an agent."""
+    command = shlex.split(option_value(config.get("args", []), "-c") or "")
+    issues = []
+    kubeconfig = f"$HOME/.kube/homelab-{cluster}.config"
+    if f"KUBECONFIG={kubeconfig}" not in command:
+        issues.append(f"{server}: must set KUBECONFIG to {kubeconfig}")
+    path = option_value(command, "--config")
     if path is None:
-        return ["kubernetes: no --config file; it must point at a file that denies v1 Secret"]
+        return [*issues, f"{server}: no --config file; it must point at a file that denies v1 Secret"]
     file = root / path
     if not file.is_file():
-        return [f"kubernetes: config file {path} does not exist"]
-    denied = tomllib.loads(file.read_text(encoding="utf-8")).get("denied_resources", [])
+        return [*issues, f"{server}: config file {path} does not exist"]
+    settings = tomllib.loads(file.read_text(encoding="utf-8"))
     if not any(
         isinstance(entry, dict) and (entry.get("group"), entry.get("version"), entry.get("kind")) == ("", "v1", "Secret")
-        for entry in denied
+        for entry in settings.get("denied_resources", [])
     ):
-        return [f"kubernetes: {path} must deny v1 Secret in denied_resources"]
-    return []
+        issues.append(f"{server}: {path} must deny v1 Secret in denied_resources")
+    if cluster == "production" and settings.get("read_only") is not True:
+        issues.append(f"{server}: {path} must set read_only = true; production changes go through Git")
+    return issues
 
 
 def option_value(args: list[str], option: str) -> str | None:

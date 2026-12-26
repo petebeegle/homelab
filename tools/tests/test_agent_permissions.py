@@ -22,7 +22,8 @@ READ_ONLY_BUILTIN_TOOLS = {"Read", "Grep", "Glob", "WebFetch", "WebSearch"}
 
 # MCP servers that expose tools which change live state. Their tools must be
 # allowed one by one, never with a wildcard.
-SERVERS_WITH_WRITE_TOOLS = {"kubernetes", "grafana"}
+KUBERNETES_SERVERS = {"kubernetes-development", "kubernetes-production"}
+SERVERS_WITH_WRITE_TOOLS = {*KUBERNETES_SERVERS, "grafana"}
 
 WRITE_VERBS = {
     "add", "annotate", "apply", "clone", "cordon", "create", "delete", "drain",
@@ -168,7 +169,15 @@ class AgentPermissionsTest(unittest.TestCase):
     def test_tools_that_fetch_a_named_object_ask_first(self) -> None:
         # resources_get returns the whole object, so it can print a Secret's
         # values; reading one should be a decision, not a default.
-        self.assertNotIn("mcp__kubernetes__resources_get", self.mcp_rules)
+        for server in KUBERNETES_SERVERS:
+            self.assertNotIn(f"mcp__{server}__resources_get", self.mcp_rules)
+
+    def test_allowed_mcp_servers_are_configured(self) -> None:
+        # A rule for a server that was renamed or removed silently stops matching.
+        configured = json.loads((REPO_ROOT / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
+        for rule in self.mcp_rules:
+            with self.subTest(rule=rule):
+                self.assertIn(rule.removeprefix("mcp__").split("__", 1)[0], configured)
 
     def test_no_bash_rule_allows_a_mutating_command(self) -> None:
         regexes = [(pattern, bash_rule_regex(pattern)) for pattern in self.bash_patterns]

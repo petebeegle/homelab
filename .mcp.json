@@ -1,13 +1,25 @@
 {
   "mcpServers": {
-    "kubernetes": {
+    "kubernetes-development": {
       "type": "stdio",
       "command": "npx",
       "args": [
         "-y",
+        "-p",
         "kubernetes-mcp-server@0.1.3",
-        "--config",
-        ".mcp/kubernetes.toml"
+        "-c",
+        "KUBECONFIG=\"$HOME/.kube/homelab-development.config\" kubernetes-mcp-server --config .mcp/kubernetes-development.toml"
+      ]
+    },
+    "kubernetes-production": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "-p",
+        "kubernetes-mcp-server@0.1.3",
+        "-c",
+        "KUBECONFIG=\"$HOME/.kube/homelab-production.config\" kubernetes-mcp-server --config .mcp/kubernetes-production.toml"
       ]
     },
     "terraform": {
