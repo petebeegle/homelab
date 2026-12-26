@@ -60,7 +60,9 @@ Grafana rule group `ci-runner` (`kubernetes/infra/monitoring/grafana/alerting/al
 `dev-probe` (`kubernetes/apps/ci-runner/dev-probe.yaml`) runs every 10 minutes under
 the runner's network policy and `dev-runner` account. It checks development's API
 server (`/readyz`), that every Flux Kustomization there is Ready, and that
-`whoami.dev.lab.petebeegle.com` answers 200, then logs one line:
+`whoami.dev.lab.petebeegle.com` answers 200. It tries for up to a minute, because Flux
+marks a Kustomization not Ready for a few seconds on every routine reconcile, then logs
+one line with the last result:
 
 ```logql
 {namespace="ci-runner", app="dev-probe"} |= "DEV_PROBE"
