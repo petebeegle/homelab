@@ -20,13 +20,3 @@ patches:
           - owner: petebeegle-lab
             project: 2
             repos: [orthanc-sandbox]
-      # 0.6.0 is proven here before production moves to it.
-      - op: replace
-        path: /spec/chart/spec/version
-        value: 0.6.0
-      # The comment orthanc writes when a run starts links here: its live
-      # dashboard, which only production's Grafana has. Development runs no
-      # Grafana, so here this proves only that the link is posted.
-      - op: add
-        path: /spec/values/liveURL
-        value: "https://monitoring.${cluster_domain}/d/orthanc-live/live?var-job={job}&from={from}&to=now"

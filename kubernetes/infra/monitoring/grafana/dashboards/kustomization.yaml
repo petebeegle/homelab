@@ -75,3 +75,4 @@ resources:
   - synthetic-smoke-dashboard.yaml
   - monitoring-radar-dashboard.yaml
   - orthanc-dashboard.yaml
+  - orthanc-live-dashboard.yaml

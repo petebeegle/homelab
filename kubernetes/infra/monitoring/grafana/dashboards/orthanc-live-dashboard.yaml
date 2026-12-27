@@ -1,0 +1,15 @@
+---
+# orthanc ships this dashboard with each release. Grafana fetches it from the tag
+# of the version that production runs, so change both together. A copy in this
+# repository would also lose its ${...} variables to Flux's substitution.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: orthanc-live
+  namespace: grafana
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  folderRef: "orthanc"
+  url: https://raw.githubusercontent.com/petebeegle-lab/orthanc/orthanc-v0.6.0/charts/orthanc/dashboards/live.json
