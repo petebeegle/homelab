@@ -31,7 +31,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Runs that ended normally in the selected time range: a plan, a summary, a question for you, or no changes needed.",
+      "description": "Runs that ended normally in the selected time range: a plan, a proposed issue description, a summary, a question for you, or no changes needed.",
       "fieldConfig": {
         "defaults": {
           "mappings": [],
@@ -72,7 +72,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum (clamp_min(max_over_time(orthanc_runs_total{outcome=~\"plan|summary|question|no_changes\"}[$__range]) - (orthanc_runs_total{outcome=~\"plan|summary|question|no_changes\"} offset $__range or 0 * max_over_time(orthanc_runs_total{outcome=~\"plan|summary|question|no_changes\"}[$__range])), 0)) or vector(0)",
+          "expr": "sum (clamp_min(max_over_time(orthanc_runs_total{outcome=~\"plan|refinement|summary|question|no_changes\"}[$__range]) - (orthanc_runs_total{outcome=~\"plan|refinement|summary|question|no_changes\"} offset $__range or 0 * max_over_time(orthanc_runs_total{outcome=~\"plan|refinement|summary|question|no_changes\"}[$__range])), 0)) or vector(0)",
           "refId": "A",
           "legendFormat": "",
           "instant": true,
@@ -214,7 +214,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum (clamp_min(max_over_time(orthanc_runs_total{outcome=~\"plan|summary|question|no_changes\"}[$__range]) - (orthanc_runs_total{outcome=~\"plan|summary|question|no_changes\"} offset $__range or 0 * max_over_time(orthanc_runs_total{outcome=~\"plan|summary|question|no_changes\"}[$__range])), 0)) or vector(0)) / (sum (clamp_min(max_over_time(orthanc_runs_total{outcome!~\"usage_limit|cancelled\"}[$__range]) - (orthanc_runs_total{outcome!~\"usage_limit|cancelled\"} offset $__range or 0 * max_over_time(orthanc_runs_total{outcome!~\"usage_limit|cancelled\"}[$__range])), 0)) > 0)",
+          "expr": "(sum (clamp_min(max_over_time(orthanc_runs_total{outcome=~\"plan|refinement|summary|question|no_changes\"}[$__range]) - (orthanc_runs_total{outcome=~\"plan|refinement|summary|question|no_changes\"} offset $__range or 0 * max_over_time(orthanc_runs_total{outcome=~\"plan|refinement|summary|question|no_changes\"}[$__range])), 0)) or vector(0)) / (sum (clamp_min(max_over_time(orthanc_runs_total{outcome!~\"usage_limit|cancelled\"}[$__range]) - (orthanc_runs_total{outcome!~\"usage_limit|cancelled\"} offset $__range or 0 * max_over_time(orthanc_runs_total{outcome!~\"usage_limit|cancelled\"}[$__range])), 0)) > 0)",
           "refId": "A",
           "legendFormat": "",
           "instant": true,

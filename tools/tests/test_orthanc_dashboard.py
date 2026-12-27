@@ -14,7 +14,9 @@ from pathlib import Path
 GRAFANA = Path(__file__).resolve().parents[2] / "kubernetes/infra/monitoring/grafana"
 DASHBOARDS = GRAFANA / "dashboards"
 # Every outcome orthanc's README lists for orthanc_runs_total.
-OUTCOMES = ("plan", "summary", "question", "no_changes", "failed", "timed_out", "usage_limit", "cancelled")
+OUTCOMES = (
+    "plan", "refinement", "summary", "question", "no_changes", "failed", "timed_out", "usage_limit", "cancelled",
+)
 
 
 class OrthancDashboardTest(unittest.TestCase):
@@ -44,6 +46,13 @@ class OrthancDashboardTest(unittest.TestCase):
         for outcome in OUTCOMES:
             with self.subTest(outcome=outcome):
                 self.assertEqual(sum(bool(re.fullmatch(p, outcome)) for p in patterns), 1)
+
+    def test_success_rate_counts_the_same_runs_as_completed(self) -> None:
+        def completed(title: str) -> set[str]:
+            return {p for p in re.findall(r'outcome=~"([^"]+)"', self.exprs[title][0]) if re.fullmatch(p, "plan")}
+
+        self.assertEqual(len(completed("Completed Runs")), 1)
+        self.assertEqual(completed("Success Rate"), completed("Completed Runs"))
 
 
 if __name__ == "__main__":
