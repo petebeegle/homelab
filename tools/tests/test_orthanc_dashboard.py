@@ -15,7 +15,7 @@ GRAFANA = Path(__file__).resolve().parents[2] / "kubernetes/infra/monitoring/gra
 DASHBOARDS = GRAFANA / "dashboards"
 # Every outcome orthanc's README lists for orthanc_runs_total.
 OUTCOMES = (
-    "plan", "refinement", "summary", "question", "no_changes", "failed", "timed_out", "usage_limit", "cancelled",
+    "plan", "tickets", "refinement", "summary", "question", "no_changes", "failed", "timed_out", "usage_limit", "cancelled",
 )
 
 
