@@ -10,7 +10,7 @@ can test and restore development from outside. Why: [decisions](../decisions.md#
 | Runner scale set, policy, 1Password items | `kubernetes/apps/ci-runner`, namespace `ci-runner` (production) |
 | The account it acts as in development | `kubernetes/apps/dev-runner` (development): ServiceAccount `dev-runner`, its Roles, and the `dev-runner-token` Secret |
 | How jobs get the development kubeconfig | `.github/actions/dev-kubeconfig`, from the file named by `DEV_CLUSTER_KUBECONFIG` |
-| The runner image | `tools/ci/runner-image`, built and pushed as `ghcr.io/petebeegle/homelab-dev-runner:latest` by `.github/workflows/runner-image.yml` on merge |
+| The runner image | `tools/ci/runner-image`, built and pushed as `ghcr.io/petebeegle-lab/homelab-dev-runner:latest` by `.github/workflows/runner-image.yml` on merge |
 
 One ephemeral runner pod at a time (`maxRunners: 1`); that is the lock that keeps
 smoke runs from overlapping in the shared development cluster.
@@ -20,6 +20,11 @@ The scale set and the dev probe pull the image by digest
 nothing until that digest changes in Git. After a runner image change merges,
 Renovate proposes the new digest in a PR; merging it rolls the runner. Bump
 both files together: a test requires them to match.
+
+The pinned image is still the last one built under `ghcr.io/petebeegle`: packages
+did not move with the repository. Renovate sees no new digests there. After the
+first build under `petebeegle-lab`, make that package public, then point both
+files and the test at it.
 
 ## What fences it
 
@@ -80,7 +85,7 @@ and so this alerting, is down.
 - **`base-smoke/pr-<N>` and `pr-smoke/pr-<N>` branches.** The base and app smoke
   jobs publish one per run and delete it in an `always()` step. One left behind
   (the runner pod was killed) is harmless; delete it with
-  `gh api -X DELETE repos/petebeegle/homelab/git/refs/heads/<branch>`.
+  `gh api -X DELETE repos/petebeegle-lab/homelab/git/refs/heads/<branch>`.
 - **An unfinished base smoke restore in development.** `kubectl -n flux-system
   get kustomization flux-system` still has the annotation `homelab.dev/base-smoke`
   (suspended or not). `dev-cleanup` and every smoke run restore it after an hour;

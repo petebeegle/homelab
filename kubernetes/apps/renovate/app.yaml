@@ -54,7 +54,7 @@ spec:
       config: |
         {
           "platform": "github",
-          "repositories": ["petebeegle/homelab"],
+          "repositories": ["petebeegle-lab/homelab"],
           "baseBranchPatterns": ["main"],
           "allowedCommands": [
             "^\\./tools/renovate/update-terraform-docs\\.sh$"
