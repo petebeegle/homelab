@@ -34,7 +34,9 @@ resource "proxmox_virtual_environment_vm" "kubernetes_node" {
 
   cpu {
     cores = var.cpu_cores
-    type  = "x86-64-v2-AES"
+    # The host's real CPU, AVX2 included; see docs/decisions.md. Changing this reboots
+    # the VM on apply, so roll it out one VM at a time with -target.
+    type = "host"
   }
 
   memory {
