@@ -7,7 +7,7 @@ from zero. Each step links to the runbook that has the detail.
 
 | What | Where | Lost if |
 |------|-------|---------|
-| Desired state: manifests, Terraform, scripts | GitHub `petebeegle/homelab` | GitHub is lost |
+| Desired state: manifests, Terraform, scripts | GitHub `petebeegle-lab/homelab` | GitHub is lost |
 | Terraform state, every root | S3 bucket `terraform-state` on the NAS ([Terraform state](./terraform-state.md)) | the NAS is lost (#555) |
 | `terraform.tfvars`, every root | 1Password, "Terraform tfvars <root>" in `terraform` | 1Password is lost |
 | S3 gateway keys | 1Password, "Terraform state S3" in `terraform` | 1Password is lost |

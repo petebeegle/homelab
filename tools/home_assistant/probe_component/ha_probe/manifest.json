@@ -2,7 +2,7 @@
   "domain": "ha_probe",
   "name": "Home Assistant probe (test only)",
   "version": "0.1.0",
-  "documentation": "https://github.com/petebeegle/homelab/tree/main/tools/home_assistant",
+  "documentation": "https://github.com/petebeegle-lab/homelab/tree/main/tools/home_assistant",
   "codeowners": [],
   "requirements": [],
   "dependencies": [],

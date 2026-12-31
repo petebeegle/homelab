@@ -167,7 +167,7 @@ data:
     - Repositories:
         - Homelab:
             - abbr: Git
-              href: https://github.com/petebeegle/homelab
+              href: https://github.com/petebeegle-lab/homelab
   widgets.yaml: |
     - kubernetes:
         cluster:

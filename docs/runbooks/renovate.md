@@ -96,7 +96,7 @@ the newest run of each check, so the PR shows mergeable, but Renovate reads
 every check run on the commit. It sees the old failure, treats the branch as
 red, and never auto-merges. If an auto-merge PR stays open with every check
 green, look for an earlier failed run on its head commit
-(`gh api repos/petebeegle/homelab/commits/<sha>/check-runs`) and tick the rebase
+(`gh api repos/petebeegle-lab/homelab/commits/<sha>/check-runs`) and tick the rebase
 checkbox, which gives it a new commit with one run per check.
 
 ## Run It By Hand
@@ -114,5 +114,5 @@ docker run --rm \
   -e LOG_LEVEL="debug" \
   -e RENOVATE_CONFIG="$(cat renovate.json)" \
   renovate/renovate:<version> \
-  --token "$TOKEN" --dry-run="true" petebeegle/homelab
+  --token "$TOKEN" --dry-run="true" petebeegle-lab/homelab
 ```

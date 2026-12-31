@@ -24,7 +24,7 @@ spec:
       retries: 3
       remediateLastFailure: true
   values:
-    githubConfigUrl: https://github.com/petebeegle/homelab
+    githubConfigUrl: https://github.com/petebeegle-lab/homelab
     githubConfigSecret: ci-runner-github-app
     # The label every self-hosted job uses (runs-on: homelab-dev). The runner lives in
     # production so it can test, and restore, the development cluster from outside (#522 A0).

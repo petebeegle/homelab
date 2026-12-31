@@ -238,8 +238,8 @@ the check. Do not use it to skip a check that is correctly failing.
 It is managed through the GitHub API, not Terraform:
 
 ```sh
-gh api repos/petebeegle/homelab/rulesets/27289884            # inspect
-gh api -X PUT repos/petebeegle/homelab/rulesets/27289884 --input .github/rulesets/main-required-checks.json
+gh api repos/petebeegle-lab/homelab/rulesets/27289884            # inspect
+gh api -X PUT repos/petebeegle-lab/homelab/rulesets/27289884 --input .github/rulesets/main-required-checks.json
 ```
 
 Check names must match the check-run names exactly. Renaming a job in a workflow
@@ -260,9 +260,9 @@ GitHub does not read the file. The workflow's own guard
 running anything.
 
 ```sh
-gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/petebeegle/homelab/actions/policies   # inspect
-gh api -X POST -H "X-GitHub-Api-Version: 2026-03-10" repos/petebeegle/homelab/actions/policies \
+gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/petebeegle-lab/homelab/actions/policies   # inspect
+gh api -X POST -H "X-GitHub-Api-Version: 2026-03-10" repos/petebeegle-lab/homelab/actions/policies \
   --input .github/actions-policies/dev-smoke-pull-request-target.json                      # create
-gh api -X PUT -H "X-GitHub-Api-Version: 2026-03-10" repos/petebeegle/homelab/actions/policies/<id> \
+gh api -X PUT -H "X-GitHub-Api-Version: 2026-03-10" repos/petebeegle-lab/homelab/actions/policies/<id> \
   --input .github/actions-policies/dev-smoke-pull-request-target.json                      # update
 ```
