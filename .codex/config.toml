@@ -15,7 +15,7 @@ args = ["-y", "terraform-mcp-server@0.13.0"]
 
 [mcp_servers.context7]
 command = "npx"
-args = ["-y", "@upstash/context7-mcp@4.7.3"]
+args = ["-y", "@upstash/context7-mcp@4.9.13"]
 
 [mcp_servers.playwright]
 command = "npx"
