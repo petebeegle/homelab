@@ -19,7 +19,7 @@ args = ["-y", "@upstash/context7-mcp@4.9.13"]
 
 [mcp_servers.playwright]
 command = "npx"
-args = ["@playwright/mcp@0.0.86"]
+args = ["@playwright/mcp@0.0.87"]
 
 [[hooks.PreToolUse]]
 matcher = "^Bash$"
