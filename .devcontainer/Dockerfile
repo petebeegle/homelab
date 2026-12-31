@@ -12,3 +12,8 @@ RUN apt-get update \
     && unzip -q /tmp/op.zip -d /tmp/op \
     && install -m 0755 /tmp/op/op /usr/local/bin/op \
     && rm -rf /var/lib/apt/lists/* /tmp/op /tmp/op.zip
+
+# Without an identity, git refuses to commit or rebase outside a repository that
+# sets its own. System level, so a person's ~/.gitconfig still wins.
+RUN git config --system user.name Codex \
+    && git config --system user.email codex@openai.com
