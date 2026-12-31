@@ -1,0 +1,78 @@
+---
+name: Devbox image
+
+# Builds the dev box image (docs/runbooks/devbox.md) from the repo's own devcontainer on a
+# GitHub-hosted runner, so building it never depends on the cluster it runs in.
+
+"on":
+  pull_request:
+    paths:
+      - .devcontainer/**
+      - tools/devbox/**
+      - .github/workflows/devbox-image.yml
+  push:
+    branches:
+      - main
+    paths:
+      - .devcontainer/**
+      - tools/devbox/**
+      - .github/workflows/devbox-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # renovate: datasource=npm depName=@devcontainers/cli
+  DEVCONTAINER_CLI_VERSION: "0.92.0"
+
+jobs:
+  build:
+    name: Devbox image
+    runs-on: ubuntu-latest
+    # A stalled download once held this job for over half an hour.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the devcontainer without docker-in-docker
+        run: |
+          config="$(python3 tools/devbox/render_devcontainer.py .devcontainer/devcontainer.json)"
+          npx -y "@devcontainers/cli@${DEVCONTAINER_CLI_VERSION}" build \
+            --workspace-folder . \
+            --config "$config" \
+            --image-name homelab-devcontainer:ci
+
+      - name: Build the devbox layer
+        run: >-
+          docker build tools/devbox
+          --build-arg BASE_IMAGE=homelab-devcontainer:ci
+          --tag homelab-devbox:ci
+
+      - name: Smoke the image
+        run: >-
+          docker run --rm --entrypoint bash homelab-devbox:ci -lc
+          'claude --version && pre-commit --version && kubectl version --client && flux --version && talosctl version --client
+          && terraform version && python3 --version && node --version && tmux -V
+          && test -d /ms-playwright && test -d /opt/devbox/home-seed && test "$(id -u)" != 0'
+
+      - name: Push
+        if: github.event_name != 'pull_request'
+        run: |
+          image=ghcr.io/${{ github.repository_owner }}/homelab-devbox
+          docker tag homelab-devbox:ci "$image:${{ github.sha }}"
+          docker tag homelab-devbox:ci "$image:latest"
+          docker push "$image:${{ github.sha }}"
+          docker push "$image:latest"
