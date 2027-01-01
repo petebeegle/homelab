@@ -10,7 +10,7 @@ spec:
   url: oci://ghcr.io/petebeegle-lab/charts
 ---
 # orthanc runs Claude Code agents from a GitHub Projects board
-# (https://github.com/petebeegle-lab/orthanc). This is production's board;
+# (https://github.com/petebeegle-lab/orthanc). These are production's boards;
 # development's overlay points at orthanc-sandbox.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -59,6 +59,11 @@ spec:
       - owner: petebeegle-lab
         project: 1
         repos: [orthanc]
+      # A board holds one repository. When runs compete for a slot, the boards
+      # listed first go first.
+      - owner: petebeegle-lab
+        project: 3
+        repos: [orthanc-docs]
     # Every run is given this repository's shared notes and skills, read-only.
     # No new run starts while orthanc can't read it, so the GitHub App needs
     # access to it.
@@ -98,8 +103,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: alloy
             app.kubernetes.io/name: alloy
     networkPolicy:
-      # The docs site in orthanc's own repository is an npm project. Without
-      # the registry a run can't update its lockfile or build it. This applies
-      # to every run on the board.
+      # orthanc-docs is an npm project, and so is the docs site in orthanc until
+      # petebeegle-lab/orthanc#114 removes it. Without the registry a run can't
+      # update the lockfile or build the site. This applies to every run on every
+      # board.
       extraAgentFQDNs:
         - registry.npmjs.org
