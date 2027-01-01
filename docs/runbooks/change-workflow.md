@@ -29,6 +29,15 @@ broken check. The reasoning is in [decisions.md](../decisions.md#changes-go-thro
 6. **Let the checks run** (below).
 7. **Merge** when the required checks pass. If a required check itself is broken,
    see [Break glass](#break-glass).
+8. **Clean up** once the PR is merged. First look for files that exist only in the
+   worktree: `git worktree remove` refuses to delete untracked files, but deletes
+   ignored ones, such as `terraform.tfvars`, without asking.
+
+   ```sh
+   git -C .codex/tmp/worktrees/<name> status --short --ignored
+   git worktree remove .codex/tmp/worktrees/<name>
+   git branch -D codex/<name>   # -d refuses a squash-merged branch
+   ```
 
 ## What checks a PR
 
