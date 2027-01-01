@@ -54,7 +54,11 @@ spec:
       config: |
         {
           "platform": "github",
-          "repositories": ["petebeegle/homelab"],
+          "repositories": [
+            "petebeegle/homelab",
+            "petebeegle-lab/orthanc",
+            "petebeegle-lab/orthanc-docs"
+          ],
           "baseBranchPatterns": ["main"],
           "allowedCommands": [
             "^\\./tools/renovate/update-terraform-docs\\.sh$"

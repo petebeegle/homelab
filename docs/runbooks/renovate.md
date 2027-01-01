@@ -9,8 +9,10 @@ last_verified: 2026-11-27
 
 # Renovate
 
-Renovate runs in the `renovate` namespace and reads repository policy from
-`renovate.json`.
+Renovate runs in the `renovate` namespace. `kubernetes/apps/renovate/app.yaml`
+lists the repositories it updates, and its token needs access to each of them.
+Each repository's own `renovate.json` holds its policy. The rest of this page is
+about this repository's.
 
 ## Flux Updates
 
