@@ -25,7 +25,7 @@ spec:
       chart: orthanc
       # Grafana's copy of orthanc's live dashboard is pinned to the same version, in
       # kubernetes/infra/monitoring/grafana/dashboards/orthanc-live-dashboard.yaml.
-      version: 0.7.0
+      version: 0.8.0
       sourceRef:
         kind: HelmRepository
         name: orthanc
