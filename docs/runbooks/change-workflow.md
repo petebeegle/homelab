@@ -83,6 +83,11 @@ picked up automatically.
   `refs/pull/<N>/merge` is not used, because it is not reliably recomputed when
   `main` moves, and a stale one made queued runs fail or skip their test.
 
+  A PR that pins a chart version its repository doesn't have fails `dev-smoke`
+  within a minute, before anything reaches development
+  (`tools/development/chart_versions.py`). Once the chart is published, re-run the
+  failed check, or mark a draft ready for review, which starts a new one.
+
   A PR that changes development's Flux bootstrap (`flux-system/`),
   `cluster-vars.yaml`, entrypoint or the dev runner's own access
   (`app-dev-runner`) is refused: validate it by hand. One that conflicts with

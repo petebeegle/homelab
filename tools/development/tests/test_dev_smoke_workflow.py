@@ -92,7 +92,7 @@ class DevSmokeWorkflowTest(unittest.TestCase):
     def test_the_pr_checkout_is_only_rendered_never_executed(self) -> None:
         for script in indented_blocks(read(), "run: |", 8) + re.findall(r"(?m)^        run: (.+)$", read()):
             if re.search(r"(?<![\w/-])pr/|--head(?:-dir)? pr\b", script):
-                self.assertRegex(script, r"affected_dev\.py|base_smoke\.py", script)
+                self.assertRegex(script, r"affected_dev\.py|chart_versions\.py|base_smoke\.py", script)
             self.assertNotRegex(script, r"(?:python3|bash|sh|node|npm|npx)\s+(?:--prefix\s+)?pr/", script)
             self.assertNotRegex(script, r"working-directory: pr")
 
@@ -100,6 +100,12 @@ class DevSmokeWorkflowTest(unittest.TestCase):
         classify = jobs(read())["classify"]
         self.assertIn("base: ${{ steps.affected.outputs.base }}", classify)
         self.assertIn("python3 tools/development/affected_dev.py --base main-at-merge --head pr", classify)
+
+    def test_classify_fails_a_pr_whose_chart_is_not_published_before_deploying_it(self) -> None:
+        script = [s for s in indented_blocks(jobs(read())["classify"], "run: |", 8) if "affected_dev.py" in s][0]
+        self.assertIn("python3 tools/development/chart_versions.py --base main-at-merge --head pr", script)
+        unpublished = script.index('elif [ -n "$unpublished" ]; then')
+        self.assertIn("base=fail", script[unpublished:script.index('elif [ -n "$affected" ]; then')])
 
     def test_base_job_applies_the_pr_to_development_and_always_restores(self) -> None:
         base = jobs(read())["base"]
