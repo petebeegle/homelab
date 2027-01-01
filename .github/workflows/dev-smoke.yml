@@ -100,10 +100,15 @@ jobs:
           cat affected.json
           affected=$(jq -r '.affected | join(",")' affected.json)
           blocked=$(jq -r '.blocked // ""' affected.json | tr -d '\r\n')
+          # A chart version that isn't published yet can only fail, after holding development for
+          # the whole readiness timeout.
+          unpublished=$(python3 tools/development/chart_versions.py --base main-at-merge --head pr)
           {
             echo "affected=${affected}"
             if [ -n "$blocked" ]; then
               echo "base=false"; echo "reason=${blocked}"
+            elif [ -n "$unpublished" ]; then
+              echo "base=fail"; echo "reason=${unpublished}"
             elif [ -n "$affected" ]; then
               echo "base=true"; echo "reason=changes development Kustomizations: ${affected}"
             else
