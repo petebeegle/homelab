@@ -6,6 +6,7 @@ and design live in [petebeegle-lab/orthanc](https://github.com/petebeegle-lab/or
 | Cluster | Board | Repository |
 |---------|-------|------------|
 | production | `petebeegle-lab` #1 | `petebeegle-lab/orthanc` |
+| production | `petebeegle-lab` #3 | `petebeegle-lab/orthanc-docs` |
 | development | `petebeegle-lab` #2 | `petebeegle-lab/orthanc-sandbox` |
 
 Secrets: `orthanc-github-app-onepassword` (key `private-key`, the GitHub App's
