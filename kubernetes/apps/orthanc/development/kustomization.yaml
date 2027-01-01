@@ -20,3 +20,7 @@ patches:
           - owner: petebeegle-lab
             project: 2
             repos: [orthanc-sandbox]
+      # 0.8.0 is proven here before production moves to it.
+      - op: replace
+        path: /spec/chart/spec/version
+        value: 0.8.0
